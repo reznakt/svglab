@@ -858,8 +858,11 @@ class OverlineThicknessAttr(_Attr):
 
 
 class PaintOrderAttr(_Attr):
+    # the layers may be named in any order, and the ones left out follow
     paint_order: Attr[
-        Literal["normal", "fill", "stroke", "markers"] | Inherit
+        Literal["normal"]
+        | List[Literal["fill", "stroke", "markers"]]
+        | Inherit
     ] = None
 
 
