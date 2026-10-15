@@ -10,7 +10,10 @@ import pydantic
 from typing_extensions import Final, Literal, TypeAlias, cast
 
 from svglab.elements.elements import Svg
-from svglab.elements.names import ELEMENT_NAME_TO_NORMALIZED
+from svglab.elements.names import (
+    ELEMENT_NAME_TO_NORMALIZED,
+    TEXT_CONTENT_ELEMENT_NAMES,
+)
 from svglab.entities import (
     CData,
     Comment,
@@ -156,6 +159,7 @@ def _convert_element(
     *,
     invalid_attrs: _InvalidAttrs,
     dropped: list[_DroppedAttr],
+    keep_whitespace: bool = False,
 ) -> Entity | None:
     """Convert a BeautifulSoup element to an `Element` instance.
 
@@ -163,6 +167,9 @@ def _convert_element(
         backend: A BeautifulSoup element to convert.
         invalid_attrs: What to do with attributes that cannot be parsed.
         dropped: A list to which every dropped attribute is appended.
+        keep_whitespace: Whether a text node holding nothing but whitespace
+            is kept. Between the spans of a text it is drawn as a space;
+            anywhere else it is only there to lay the markup out.
 
     Returns:
         An `Element` instance representing the given BeautifulSoup element.
@@ -178,7 +185,10 @@ def _convert_element(
             if cls is None:
                 return None
 
-            return None if not backend.strip(" \t\n\r") else cls(backend)
+            if not backend.strip(" \t\n\r") and not keep_whitespace:
+                return None
+
+            return cls(backend)
         case bs4.Tag():
             element_class = _ELEMENT_NAME_TO_CLASS.get(
                 backend.name, UnknownElement
@@ -201,7 +211,11 @@ def _convert_element(
 
             for child in backend.children:
                 grandchild = _convert_element(
-                    child, invalid_attrs=invalid_attrs, dropped=dropped
+                    child,
+                    invalid_attrs=invalid_attrs,
+                    dropped=dropped,
+                    keep_whitespace=backend.name
+                    in TEXT_CONTENT_ELEMENT_NAMES,
                 )
 
                 if grandchild is not None:
@@ -310,7 +324,12 @@ def parse_svg(
 
         try:
             soup = bs4.BeautifulSoup(
-                markup, features=parser, multi_valued_attributes=None
+                markup,
+                features=parser,
+                multi_valued_attributes=None,
+                # the parser would collapse a run of whitespace in a text to
+                # a single character, which `xml:space="preserve"` draws
+                preserve_whitespace_tags=set(TEXT_CONTENT_ELEMENT_NAMES),
             )
         except bs4.FeatureNotFound as e:
             if parser != "html5lib":
