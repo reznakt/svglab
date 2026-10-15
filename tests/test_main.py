@@ -217,7 +217,7 @@ _INVALID_ATTR_CASES: Final = [
     ('<svg><circle r="3" cx="400,"/></svg>', '<svg><circle r="3"/></svg>'),
     ('<svg version="1"><rect/></svg>', "<svg><rect/></svg>"),
     (
-        '<svg><filter><feBlend in="a" mode="color-burn"/></filter></svg>',
+        '<svg><filter><feBlend in="a" mode="bogus"/></filter></svg>',
         '<svg><filter><feBlend in="a"/></filter></svg>',
     ),
     (
