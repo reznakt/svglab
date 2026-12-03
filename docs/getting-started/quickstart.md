@@ -48,6 +48,13 @@ To parse an existing SVG file, use the `#!python parse_svg()` function. The func
         print(svg)
     ```
 
+!!! note "Invalid attribute values"
+    By default, `#!python parse_svg()` raises a `#!python ValueError` when an attribute value cannot be parsed, for example `#!xml fill=""`. Real-world files often contain such values. Pass `#!python invalid_attrs="warn"` to drop them and emit a `#!python SvgInvalidAttributeWarning` for each, or `#!python invalid_attrs="drop"` to drop them silently.
+
+    ```python
+    svg = parse_svg('<svg><rect x="1" fill=""/></svg>', invalid_attrs="warn")
+    ```
+
 ## Searching for elements
 
 Once we have an `#!python Svg` object, we can obtain a reference to the `#!python Circle` element by using the `#!python find()` method.

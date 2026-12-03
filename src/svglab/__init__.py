@@ -481,6 +481,7 @@ from svglab.entities import (
 from svglab.errors import (
     SvgElementNotFoundError,
     SvgError,
+    SvgInvalidAttributeWarning,
     SvgPathError,
     SvgPathMissingMoveToError,
     SvgRenderError,
@@ -842,6 +843,7 @@ __all__: _Final = [
     "Svg",
     "SvgElementNotFoundError",
     "SvgError",
+    "SvgInvalidAttributeWarning",
     "SvgPathError",
     "SvgPathMissingMoveToError",
     "SvgRenderError",

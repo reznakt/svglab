@@ -6,6 +6,7 @@ import pathlib
 import warnings
 
 import bs4
+import pydantic
 from typing_extensions import Final, Literal, TypeAlias, cast
 
 from svglab.elements.elements import Svg
@@ -18,6 +19,7 @@ from svglab.entities import (
     RawText,
     UnknownElement,
 )
+from svglab.errors import SvgInvalidAttributeWarning
 from svglab.protocols import SupportsRead
 from svglab.utils.miscutils import get_all_subclasses
 
@@ -27,6 +29,8 @@ warnings.filterwarnings("ignore", category=bs4.XMLParsedAsHTMLWarning)
 _Markup: TypeAlias = (
     str | bytes | SupportsRead[str] | SupportsRead[bytes] | pathlib.Path
 )
+_InvalidAttrs: TypeAlias = Literal["raise", "warn", "drop"]
+_DroppedAttr: TypeAlias = tuple[str, str, str | None]
 
 
 _ELEMENT_NAME_TO_CLASS: Final = {
@@ -100,11 +104,65 @@ def _get_root_svg_fragments(soup: bs4.Tag) -> list[bs4.Tag]:
     return []
 
 
-def _convert_element(backend: bs4.PageElement) -> Entity | None:
+def _validate_element(
+    element_class: type[Element],
+    attrs: dict[str, str | None],
+    *,
+    element_name: str,
+    invalid_attrs: _InvalidAttrs,
+    dropped: list[_DroppedAttr],
+) -> Element:
+    """Validate the attributes of an element, dropping invalid ones if asked.
+
+    Args:
+        element_class: The class of the element to create.
+        attrs: The attributes of the element, keyed by their names in the
+            markup.
+        element_name: The name of the element in the markup.
+        invalid_attrs: What to do with attributes that cannot be parsed.
+        dropped: A list to which every dropped attribute is appended as
+            an (element name, attribute name, value) tuple.
+
+    Returns:
+        The validated element.
+
+    Raises:
+        pydantic.ValidationError: If an attribute cannot be parsed and
+            `invalid_attrs` is 'raise'.
+
+    """
+    try:
+        return element_class.model_validate(attrs, strict=False)
+    except pydantic.ValidationError as e:
+        if invalid_attrs == "raise":
+            raise
+
+        invalid = {error["loc"][0] for error in e.errors()}
+
+        dropped.extend(
+            (element_name, name, value)
+            for name, value in attrs.items()
+            if name in invalid
+        )
+
+        return element_class.model_validate(
+            {k: v for k, v in attrs.items() if k not in invalid},
+            strict=False,
+        )
+
+
+def _convert_element(
+    backend: bs4.PageElement,
+    *,
+    invalid_attrs: _InvalidAttrs,
+    dropped: list[_DroppedAttr],
+) -> Entity | None:
     """Convert a BeautifulSoup element to an `Element` instance.
 
     Args:
         backend: A BeautifulSoup element to convert.
+        invalid_attrs: What to do with attributes that cannot be parsed.
+        dropped: A list to which every dropped attribute is appended.
 
     Returns:
         An `Element` instance representing the given BeautifulSoup element.
@@ -133,10 +191,18 @@ def _convert_element(backend: bs4.PageElement) -> Entity | None:
             if element_class is UnknownElement:
                 attrs["element_name"] = backend.name
 
-            element = element_class.model_validate(attrs, strict=False)
+            element = _validate_element(
+                element_class,
+                attrs,
+                element_name=backend.name,
+                invalid_attrs=invalid_attrs,
+                dropped=dropped,
+            )
 
             for child in backend.children:
-                grandchild = _convert_element(child)
+                grandchild = _convert_element(
+                    child, invalid_attrs=invalid_attrs, dropped=dropped
+                )
 
                 if grandchild is not None:
                     element.add_child(grandchild)
@@ -169,6 +235,7 @@ def parse_svg(
     parser: Literal[
         "html.parser", "lxml", "lxml-xml", "html5lib"
     ] = "lxml-xml",
+    invalid_attrs: Literal["raise", "warn", "drop"] = "raise",
 ) -> Svg:
     """Parse an SVG document.
 
@@ -187,12 +254,25 @@ def parse_svg(
             'html5lib' requires the `html5lib` extra to be installed
             (`pip install svglab[html5lib]`).
 
+        invalid_attrs: What to do with an attribute whose value cannot be
+            parsed. Defaults to 'raise'.
+            - 'raise' - Raise a `ValueError`.
+            - 'warn' - Drop the attribute and emit a
+              `SvgInvalidAttributeWarning` for it.
+            - 'drop' - Drop the attribute silently.
+
+            A dropped attribute is treated as absent, which is how
+            renderers treat an invalid value. This also drops valid values
+            that svglab does not support yet. Markup that does not
+            contain a single SVG document fragment raises in every mode.
+
     Returns:
         The parsed SVG document in the form of an `Svg` instance.
 
     Raises:
         ValueError: If the markup does not contain a single SVG
-            document fragment
+            document fragment, or if an attribute value cannot be parsed
+            and `invalid_attrs` is 'raise'
         ImportError: If `parser` is 'html5lib' and the `html5lib` extra
             is not installed
         bs4.FeatureNotFound: If any other parser is not available
@@ -205,6 +285,10 @@ def parse_svg(
         >>> parse_svg(
         ...     "<html><body><svg><rect/></svg></body></html>",
         ...     parser="html.parser",
+        ... )
+        Svg(children=[Rect()])
+        >>> parse_svg(
+        ...     '<svg version="1"><rect/></svg>', invalid_attrs="drop"
         ... )
         Svg(children=[Rect()])
         >>> parse_svg("<div><svg/><svg/></div>")
@@ -250,4 +334,21 @@ def parse_svg(
 
         raise ValueError(msg)
 
-    return cast(Svg, _convert_element(svg_fragments[0]))
+    dropped: list[_DroppedAttr] = []
+    svg = cast(
+        Svg,
+        _convert_element(
+            svg_fragments[0], invalid_attrs=invalid_attrs, dropped=dropped
+        ),
+    )
+
+    if invalid_attrs == "warn":
+        for element_name, attr_name, value in dropped:
+            warnings.warn(
+                f"Dropped invalid attribute {attr_name}={value!r} "
+                f"on <{element_name}>",
+                SvgInvalidAttributeWarning,
+                stacklevel=2,
+            )
+
+    return svg

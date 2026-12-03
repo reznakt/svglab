@@ -5,6 +5,7 @@ import inspect
 import io
 import pathlib
 import types
+import warnings
 from collections.abc import Callable
 
 import hypothesis
@@ -49,6 +50,7 @@ from svglab import (
     SkewY,
     Svg,
     SvgElementNotFoundError,
+    SvgInvalidAttributeWarning,
     SvgPathMissingMoveToError,
     Transform,
     TransformFunction,
@@ -210,6 +212,105 @@ def test_parse_svg_path_error_message_truncates_markup_head(
 
     with pytest.raises(ValueError, match=r"markup: .+\.\.\."):
         parse_svg(path, parser="html.parser")
+
+
+_INVALID_ATTR_CASES: Final = [
+    ('<svg><rect x="1" fill=""/></svg>', '<svg><rect x="1"/></svg>'),
+    ('<svg><circle r="3" cx="400,"/></svg>', '<svg><circle r="3"/></svg>'),
+    ('<svg version="1"><rect/></svg>', "<svg><rect/></svg>"),
+    (
+        '<svg><filter><feBlend in="a" mode="color-burn"/></filter></svg>',
+        '<svg><filter><feBlend in="a"/></filter></svg>',
+    ),
+    (
+        '<svg><g id="a" clip-path="circle(5px)"/></svg>',
+        '<svg><g id="a"/></svg>',
+    ),
+    (
+        '<svg><path fill="red" d="M 0 0 L 1"/></svg>',
+        '<svg><path fill="red"/></svg>',
+    ),
+    (
+        '<svg><rect x="1" stroke-width="5px5"/></svg>',
+        '<svg><rect x="1"/></svg>',
+    ),
+]
+
+
+@pytest.mark.parametrize(("markup", "clean_markup"), _INVALID_ATTR_CASES)
+def test_parse_svg_raises_on_invalid_attrs(
+    markup: str, clean_markup: str
+) -> None:
+    del clean_markup
+
+    with pytest.raises(ValueError, match=r"validation error"):
+        parse_svg(markup)
+
+    with pytest.raises(ValueError, match=r"validation error"):
+        parse_svg(markup, invalid_attrs="raise")
+
+
+@pytest.mark.parametrize(("markup", "clean_markup"), _INVALID_ATTR_CASES)
+def test_parse_svg_drop_removes_invalid_attrs_silently(
+    markup: str, clean_markup: str
+) -> None:
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        svg = parse_svg(markup, invalid_attrs="drop")
+
+    assert svg == parse_svg(clean_markup)
+
+
+@pytest.mark.parametrize(("markup", "clean_markup"), _INVALID_ATTR_CASES)
+def test_parse_svg_warn_drops_invalid_attrs(
+    markup: str, clean_markup: str
+) -> None:
+    with pytest.warns(SvgInvalidAttributeWarning) as record:
+        svg = parse_svg(markup, invalid_attrs="warn")
+
+    assert svg == parse_svg(clean_markup)
+    assert len(record) == 1
+
+
+def test_parse_svg_warns_once_per_dropped_attr() -> None:
+    markup = (
+        '<svg version="1">'
+        '<g id="a" fill="" opacity="x">'
+        '<rect x="1" y="2," width="3"/>'
+        "</g>"
+        "</svg>"
+    )
+
+    with pytest.warns(SvgInvalidAttributeWarning) as record:
+        svg = parse_svg(markup, invalid_attrs="warn")
+
+    assert [str(warning.message) for warning in record] == [
+        "Dropped invalid attribute version='1' on <svg>",
+        "Dropped invalid attribute fill='' on <g>",
+        "Dropped invalid attribute opacity='x' on <g>",
+        "Dropped invalid attribute y='2,' on <rect>",
+    ]
+    assert all(warning.filename == __file__ for warning in record)
+    assert svg == parse_svg(
+        '<svg><g id="a"><rect x="1" width="3"/></g></svg>'
+    )
+
+
+@pytest.mark.parametrize("invalid_attrs", ["warn", "drop"])
+@pytest.mark.parametrize(
+    "markup",
+    [
+        "<html><body><p>no svg here</p></body></html>",
+        "<div><svg/><svg/></div>",
+    ],
+)
+def test_parse_svg_lenient_modes_require_exactly_one_svg(
+    markup: str, invalid_attrs: Literal["warn", "drop"]
+) -> None:
+    with pytest.raises(ValueError, match=r"Expected one <svg> element"):
+        parse_svg(
+            markup, parser="html.parser", invalid_attrs=invalid_attrs
+        )
 
 
 def util_test_transform(text: str, parsed: Transform) -> None:

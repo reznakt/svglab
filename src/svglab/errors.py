@@ -39,6 +39,10 @@ class SvgRenderError(SvgError):
     """Exception raised when a document cannot be rendered into an image."""
 
 
+class SvgInvalidAttributeWarning(UserWarning):
+    """Warning emitted when `parse_svg` drops an attribute it cannot parse."""
+
+
 class SvgTransformSwapError(SvgError):
     """Exception raised when two transformations cannot be swapped."""
 
