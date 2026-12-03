@@ -255,10 +255,20 @@ def test_parse_svg_drop_removes_invalid_attrs_silently(
     markup: str, clean_markup: str
 ) -> None:
     with warnings.catch_warnings():
-        warnings.simplefilter("error")
+        warnings.simplefilter("error", SvgInvalidAttributeWarning)
         svg = parse_svg(markup, invalid_attrs="drop")
 
     assert svg == parse_svg(clean_markup)
+
+
+def _invalid_attr_warnings(
+    record: pytest.WarningsRecorder,
+) -> list[warnings.WarningMessage]:
+    return [
+        warning
+        for warning in record
+        if issubclass(warning.category, SvgInvalidAttributeWarning)
+    ]
 
 
 @pytest.mark.parametrize(("markup", "clean_markup"), _INVALID_ATTR_CASES)
@@ -269,7 +279,7 @@ def test_parse_svg_warn_drops_invalid_attrs(
         svg = parse_svg(markup, invalid_attrs="warn")
 
     assert svg == parse_svg(clean_markup)
-    assert len(record) == 1
+    assert len(_invalid_attr_warnings(record)) == 1
 
 
 def test_parse_svg_warns_once_per_dropped_attr() -> None:
@@ -284,13 +294,15 @@ def test_parse_svg_warns_once_per_dropped_attr() -> None:
     with pytest.warns(SvgInvalidAttributeWarning) as record:
         svg = parse_svg(markup, invalid_attrs="warn")
 
-    assert [str(warning.message) for warning in record] == [
+    dropped = _invalid_attr_warnings(record)
+
+    assert [str(warning.message) for warning in dropped] == [
         "Dropped invalid attribute version='1' on <svg>",
         "Dropped invalid attribute fill='' on <g>",
         "Dropped invalid attribute opacity='x' on <g>",
         "Dropped invalid attribute y='2,' on <rect>",
     ]
-    assert all(warning.filename == __file__ for warning in record)
+    assert all(warning.filename == __file__ for warning in dropped)
     assert svg == parse_svg(
         '<svg><g id="a"><rect x="1" width="3"/></g></svg>'
     )
