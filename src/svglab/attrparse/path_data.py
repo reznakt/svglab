@@ -450,7 +450,9 @@ def _iter_end_points(path_data: PathData, /) -> Generator[Point]:
         yield end
 
 
-def _quadratic_control_at(path_data: PathData, idx: int) -> Point:
+def _quadratic_control_at(  # pyright: ignore[reportUnusedFunction]
+    path_data: PathData, idx: int
+) -> Point:
     """Compute the control point for a smooth quadratic Bézier command (`T`).
 
     The control point is calculated based on the previous command. If the
@@ -497,21 +499,41 @@ def _quadratic_control_at(path_data: PathData, idx: int) -> Point:
         msg = f"Item {path_data[idx]!r} has no predecessor."
         raise ValueError(msg)
 
-    prev = path_data[idx - 1]
-    end = _get_end_at(path_data, idx - 1)
+    first = idx
 
-    match prev:
-        case QuadraticBezierTo(control=control):
-            pass
-        case SmoothQuadraticBezierTo():
-            control = _quadratic_control_at(path_data, idx - 1)
-        case _:
-            return end
+    while first > 0 and isinstance(
+        path_data[first - 1], SmoothQuadraticBezierTo
+    ):
+        first -= 1
 
-    return control.line_reflect(end)
+    if first == 0 and isinstance(path_data[0], SmoothQuadraticBezierTo):
+        msg = f"Item {path_data[0]!r} has no predecessor."
+        raise ValueError(msg)
+
+    ends: list[Point] = []
+
+    for end in _iter_end_points(path_data):
+        ends.append(end)
+
+        if len(ends) == idx:
+            break
+
+    prev = path_data[first - 1]
+
+    if isinstance(prev, QuadraticBezierTo):
+        control = prev.control.line_reflect(ends[first - 1])
+    else:
+        control = ends[first - 1]
+
+    for k in range(first + 1, idx + 1):
+        control = control.line_reflect(ends[k - 1])
+
+    return control
 
 
-def _cubic_control_at(path_data: PathData, idx: int) -> Point:
+def _cubic_control_at(  # pyright: ignore[reportUnusedFunction]
+    path_data: PathData, idx: int
+) -> Point:
     """Compute the first control point for a smooth cubic Bézier command (`S`).
 
     The control point is calculated based on the previous command. If the
@@ -1175,25 +1197,63 @@ class PathData(  # ruff: ignore[PLW1641]
 
         """
         path_data = type(self)()
+        prev_end = Point.zero()
+        prev_quad_control: Point | None = None
+        prev_cubic_control2: Point | None = None
 
-        for i, command in enumerate(self):
+        for command, end in zip(self, _iter_end_points(self), strict=True):
             match command:
                 case SmoothQuadraticBezierTo(end=end) if curves:
-                    control = _quadratic_control_at(self, i)
+                    control = (
+                        prev_quad_control.line_reflect(prev_end)
+                        if prev_quad_control is not None
+                        else prev_end
+                    )
                     path_data.quadratic_bezier_to(control, end)
+                    prev_quad_control = control
+                    prev_cubic_control2 = None
                 case SmoothCubicBezierTo(control2=control2, end=end) if (
                     curves
                 ):
-                    control1 = _cubic_control_at(self, i)
+                    control1 = (
+                        prev_cubic_control2.line_reflect(prev_end)
+                        if prev_cubic_control2 is not None
+                        else prev_end
+                    )
                     path_data.cubic_bezier_to(control1, control2, end)
+                    prev_cubic_control2 = control2
+                    prev_quad_control = None
                 case HorizontalLineTo(x=x) if lines:
-                    end = _get_end_at(path_data, len(path_data) - 1)
-                    path_data.line_to(Point(x, end.y))
+                    path_data.line_to(Point(x, prev_end.y))
+                    prev_quad_control = None
+                    prev_cubic_control2 = None
                 case VerticalLineTo(y=y) if lines:
-                    end = _get_end_at(path_data, len(path_data) - 1)
-                    path_data.line_to(Point(end.x, y))
+                    path_data.line_to(Point(prev_end.x, y))
+                    prev_quad_control = None
+                    prev_cubic_control2 = None
                 case _:
                     path_data.append(command)
+
+                    if isinstance(command, QuadraticBezierTo):
+                        prev_quad_control = command.control
+                        prev_cubic_control2 = None
+                    elif isinstance(command, SmoothQuadraticBezierTo):
+                        prev_quad_control = (
+                            prev_quad_control.line_reflect(prev_end)
+                            if prev_quad_control is not None
+                            else prev_end
+                        )
+                        prev_cubic_control2 = None
+                    elif isinstance(
+                        command, CubicBezierTo | SmoothCubicBezierTo
+                    ):
+                        prev_cubic_control2 = command.control2
+                        prev_quad_control = None
+                    else:
+                        prev_quad_control = None
+                        prev_cubic_control2 = None
+
+            prev_end = end
         return path_data
 
     def apply_shorthands(
@@ -1239,45 +1299,74 @@ class PathData(  # ruff: ignore[PLW1641]
 
         """
         path_data = type(self)()
+        prev_end = Point.zero()
+        prev_quad_control: Point | None = None
+        prev_cubic_control2: Point | None = None
 
-        for command in self:
+        for command, end in zip(self, _iter_end_points(self), strict=True):
             match command:
-                case LineTo(end=end) if lines and end.x == (
-                    _get_end_at(path_data, len(path_data) - 1).x
-                ):
+                case LineTo(end=end) if lines and end.x == prev_end.x:
                     path_data.vertical_line_to(end.y)
-                case LineTo(end=end) if lines and end.y == (
-                    _get_end_at(path_data, len(path_data) - 1).y
-                ):
+                    prev_quad_control = None
+                    prev_cubic_control2 = None
+                case LineTo(end=end) if lines and end.y == prev_end.y:
                     path_data.horizontal_line_to(end.x)
+                    prev_quad_control = None
+                    prev_cubic_control2 = None
                 case QuadraticBezierTo(control=control, end=end) if curves:
-                    path_data.smooth_quadratic_bezier_to(end)
-
-                    # try to replace the command with a shorthand
-                    auto_control = _quadratic_control_at(
-                        path_data, len(path_data) - 1
+                    auto_control = (
+                        prev_quad_control.line_reflect(prev_end)
+                        if prev_quad_control is not None
+                        else prev_end
                     )
 
-                    # if the shorthand turns out not to be compatible, revert
-                    # to the original command
-                    if control != auto_control:
-                        path_data[-1] = command
+                    # keep the shorthand only if it is compatible
+                    if control == auto_control:
+                        path_data.smooth_quadratic_bezier_to(end)
+                    else:
+                        path_data.append(command)
 
+                    prev_quad_control = control
+                    prev_cubic_control2 = None
                 case CubicBezierTo(
                     control1=control1, control2=control2, end=end
                 ) if curves:
-                    path_data.smooth_cubic_bezier_to(control2, end)
-
-                    auto_control = _cubic_control_at(
-                        path_data, len(path_data) - 1
+                    auto_control = (
+                        prev_cubic_control2.line_reflect(prev_end)
+                        if prev_cubic_control2 is not None
+                        else prev_end
                     )
 
-                    if control1 != auto_control:
-                        path_data[-1] = command
+                    if control1 == auto_control:
+                        path_data.smooth_cubic_bezier_to(control2, end)
+                    else:
+                        path_data.append(command)
 
+                    prev_cubic_control2 = control2
+                    prev_quad_control = None
                 case _:
                     path_data.append(command)
 
+                    if isinstance(command, QuadraticBezierTo):
+                        prev_quad_control = command.control
+                        prev_cubic_control2 = None
+                    elif isinstance(command, SmoothQuadraticBezierTo):
+                        prev_quad_control = (
+                            prev_quad_control.line_reflect(prev_end)
+                            if prev_quad_control is not None
+                            else prev_end
+                        )
+                        prev_cubic_control2 = None
+                    elif isinstance(
+                        command, CubicBezierTo | SmoothCubicBezierTo
+                    ):
+                        prev_cubic_control2 = command.control2
+                        prev_quad_control = None
+                    else:
+                        prev_quad_control = None
+                        prev_cubic_control2 = None
+
+            prev_end = end
         return path_data
 
     @overload
