@@ -1461,8 +1461,7 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
     # endregion
     # region Serialization
 
-    @override
-    def to_beautifulsoup_object(self) -> bs4.Tag:
+    def _create_bs4_tag(self) -> bs4.Tag:
         element = bs4.Tag(
             name=element_name(self),
             can_be_empty_element=True,
@@ -1470,13 +1469,10 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
             is_xml=True,
         )
 
-        element.can_be_empty_element = len(self.__children) == 0
+        element.can_be_empty_element = self.num_children == 0
 
         for key, value in self.all_attrs().items():
             element[key] = serialize_attr(key, value)
-
-        for child in self.children:
-            element.append(child.to_beautifulsoup_object())
 
         if element_name(self) == "svg":
             formatter = get_current_formatter()
@@ -1487,6 +1483,24 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
                 del element["xmlns"]
 
         return element
+
+    @override
+    def to_beautifulsoup_object(self) -> bs4.Tag:
+        root = self._create_bs4_tag()
+        stack: list[tuple[Element, bs4.Tag]] = [(self, root)]
+
+        while stack:
+            element, tag = stack.pop()
+
+            for child in element.children:
+                if isinstance(child, Element):
+                    child_tag = child._create_bs4_tag()  # ruff: ignore[SLF001]
+                    tag.append(child_tag)
+                    stack.append((child, child_tag))
+                else:
+                    tag.append(child.to_beautifulsoup_object())
+
+        return root
 
     # endregion
     # region Transforms and Reification
@@ -1795,22 +1809,26 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
         remove_transform_list_if_empty: bool,
         ids: frozenset[str],
     ) -> None:
-        if not self.__can_reify(ids):
-            return
+        stack: list[tuple[Element, bool]] = [(self, recursive)]
 
-        self.__reify_this(limit=limit, ids=ids)
+        while stack:
+            element, visit_children = stack.pop()
 
-        if remove_transform_list_if_empty and not self.main_transform:
-            self.main_transform = None
+            if not element.__can_reify(ids):  # ruff: ignore[SLF001]
+                continue
 
-        if recursive:
-            for child in self.find_all(recursive=False):
-                child.__reify(  # ruff: ignore[SLF001]
-                    limit=limit,
-                    recursive=True,
-                    remove_transform_list_if_empty=remove_transform_list_if_empty,
-                    ids=ids,
-                )
+            # ruff: ignore[SLF001]
+            element.__reify_this(limit=limit, ids=ids)
+
+            if (
+                remove_transform_list_if_empty
+                and not element.main_transform
+            ):
+                element.main_transform = None
+
+            if visit_children:
+                children = list(element.find_all(recursive=False))
+                stack.extend((child, True) for child in reversed(children))
 
     # endregion
 

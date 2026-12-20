@@ -171,44 +171,55 @@ def _convert_element(
         TypeError: If the given element cannot be converted.
 
     """
-    match backend:
-        case bs4.NavigableString():
-            cls = _BS_TO_TEXT_ELEMENT.get(type(backend))
+    root: Entity | None = None
+    stack: list[tuple[bs4.PageElement, Element | None]] = [(backend, None)]
 
-            if cls is None:
-                return None
+    while stack:
+        node, parent = stack.pop()
 
-            return None if not backend.strip(" \t\n\r") else cls(backend)
-        case bs4.Tag():
-            element_class = _ELEMENT_NAME_TO_CLASS.get(
-                backend.name, UnknownElement
-            )
+        match node:
+            case bs4.NavigableString():
+                cls = _BS_TO_TEXT_ELEMENT.get(type(node))
 
-            attrs = {"prefix": backend.prefix} | {
-                k: str(v).strip() for k, v in backend.attrs.items()
-            }
+                if cls is None or not node.strip(" \t\n\r"):
+                    continue
 
-            if element_class is UnknownElement:
-                attrs["element_name"] = backend.name
-
-            element = _validate_element(
-                element_class,
-                attrs,
-                element_name=backend.name,
-                invalid_attrs=invalid_attrs,
-                dropped=dropped,
-            )
-
-            for child in backend.children:
-                grandchild = _convert_element(
-                    child, invalid_attrs=invalid_attrs, dropped=dropped
+                entity: Entity = cls(node)
+            case bs4.Tag():
+                element_class = _ELEMENT_NAME_TO_CLASS.get(
+                    node.name, UnknownElement
                 )
 
-                if grandchild is not None:
-                    element.add_child(grandchild)
-            return element
-        case _:
-            return None
+                attrs = {"prefix": node.prefix} | {
+                    k: str(v).strip() for k, v in node.attrs.items()
+                }
+
+                if element_class is UnknownElement:
+                    attrs["element_name"] = node.name
+
+                element = _validate_element(
+                    element_class,
+                    attrs,
+                    element_name=node.name,
+                    invalid_attrs=invalid_attrs,
+                    dropped=dropped,
+                )
+                entity = element
+            case _:
+                continue
+
+        if parent is None:
+            root = entity
+        else:
+            parent.add_child(entity)
+
+        if isinstance(node, bs4.Tag):
+            assert isinstance(entity, Element)
+            stack.extend(
+                (child, entity) for child in reversed(list(node.children))
+            )
+
+    return root
 
 
 def _get_markup_head(markup: _Markup, limit: int = 30) -> str:
