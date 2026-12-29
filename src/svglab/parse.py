@@ -6,6 +6,7 @@ import pathlib
 import warnings
 
 import bs4
+import lxml.etree
 import pydantic
 from typing_extensions import Final, Literal, TypeAlias, cast
 
@@ -228,6 +229,38 @@ def _get_markup_head(markup: _Markup, limit: int = 30) -> str:
                 return _get_markup_head(file, limit=limit)
 
 
+def _correct_xml_prefixes(
+    soup: bs4.BeautifulSoup, markup: str | bytes
+) -> None:
+    """Replace BeautifulSoup prefixes with the prefixes from the source.
+
+    With the ``lxml-xml`` parser, BeautifulSoup can report an ``svg`` prefix
+    on unprefixed elements when the default namespace is declared before
+    ``xmlns:svg``. lxml keeps the prefix that was actually written.
+    """
+    try:
+        root = lxml.etree.fromstring(
+            markup.encode() if isinstance(markup, str) else markup
+        )
+    except lxml.etree.XMLSyntaxError:
+        return
+
+    bs_tags = soup.find_all(name=True)
+    lx_elements = [
+        element for element in root.iter() if isinstance(element.tag, str)
+    ]
+
+    if len(bs_tags) != len(lx_elements):
+        return
+
+    for tag, element in zip(bs_tags, lx_elements, strict=True):
+        if tag.name != lxml.etree.QName(element).localname:
+            return
+
+    for tag, element in zip(bs_tags, lx_elements, strict=True):
+        tag.prefix = element.prefix
+
+
 def parse_svg(
     markup: _Markup,
     /,
@@ -322,6 +355,9 @@ def parse_svg(
             )
 
             raise ImportError(msg) from e
+
+    if parser == "lxml-xml":
+        _correct_xml_prefixes(soup, markup)
 
     svg_fragments = _get_root_svg_fragments(soup)
 
