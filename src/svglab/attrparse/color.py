@@ -117,6 +117,17 @@ class Color(pydantic_extra_types.color.Color, CustomSerializable):
 
             result = serialize_function_call(func, *args)
 
+            # Space-separated rgb()/hsl() may put alpha after a slash, but
+            # not as a fourth bare argument. Comma-separated legacy syntax
+            # already accepts the alpha as the fourth argument.
+            if (
+                formatter.color_mode in {"rgb", "hsl"}
+                and self._rgba.alpha is not None
+                and "," not in formatter.list_separator
+            ):
+                channels = formatter.list_separator.join(args[:3])
+                result = f"{func}({channels} / {args[3]})"
+
         return result
 
     @override
