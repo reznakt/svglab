@@ -1397,9 +1397,9 @@ class Svg(
             viewbox: A tuple of four numbers representing the new viewBox.
 
         Raises:
-            ValueError: If `viewBox` is not set and `width` and `height` are
-                not set or if the aspect ratios of the old and new viewBox
-                differ.
+            ValueError: If `viewBox` is not set and `width` or `height` is
+                missing, if the width or height of the old or new viewBox is
+                not positive, or if their aspect ratios differ.
             SvgUnitConversionError: If an attribute is not convertible to user
                 units.
 
@@ -1413,6 +1413,14 @@ class Svg(
         else:
             old_viewbox = self.viewBox
 
+        old_min_x, old_min_y, old_width, old_height = old_viewbox
+        min_x, min_y, width, height = viewbox
+
+        if min(old_width, old_height, width, height) <= 0:
+            raise ValueError(
+                "Width and height of old and new viewBox must be positive"
+            )
+
         if all(
             itertools.starmap(
                 is_close, zip(old_viewbox, viewbox, strict=True)
@@ -1420,9 +1428,6 @@ class Svg(
         ):
             self.viewBox = viewbox
             return
-
-        old_min_x, old_min_y, old_width, old_height = old_viewbox
-        min_x, min_y, width, height = viewbox
 
         sx = width / old_width
         sy = height / old_height
