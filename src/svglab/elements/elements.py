@@ -1337,6 +1337,10 @@ class Svg(
             trailing_newline: Whether to add a trailing newline to the file.
             formatter: The formatter to use for serialization.
 
+        Raises:
+            TypeError: If `path_or_file` is neither a path nor a file-like
+                object.
+
         Examples:
             >>> import sys
             >>> from svglab import Rect, Svg
@@ -1364,6 +1368,9 @@ class Svg(
                     )
                 case SupportsWrite() as file:
                     pass
+                case _:
+                    msg = f"Unsupported type: {type(path_or_file)}"
+                    raise TypeError(msg)
 
             file.write(output)
 
@@ -1497,7 +1504,8 @@ class Svg(
             ValueError: If the image dimensions cannot be determined, are not
                 positive, or if an argument is not a valid value for its
                 parameter.
-            OSError: If a font file named by `options` cannot be read.
+            OSError: If a font file or directory named by `options` cannot be
+                read.
             MemoryError: If the image does not fit in memory.
             RuntimeError: If the renderer panics, which is a bug in it.
             SvgRenderError: If the document cannot be rasterized.

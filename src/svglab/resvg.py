@@ -187,7 +187,8 @@ def render(
 
     Raises:
         ValueError: If an argument is not a valid value for its parameter.
-        OSError: If a font file named by `font_files` cannot be read.
+        OSError: If a font file or directory named by `font_files` or
+            `font_dirs` cannot be read.
         MemoryError: If the image does not fit in memory.
         RuntimeError: If the renderer panics, which is a bug in it.
         SvgRenderError: If the document cannot be rasterized, for example

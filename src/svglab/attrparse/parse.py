@@ -168,7 +168,7 @@ class FiniteFloat(float):
 
         if not math.isfinite(float_value):
             msg = (
-                f"Value must be finite ({value=!r}). Allowed value range is "
+                f"Value must be finite ({value}). Allowed value range is "
                 f"{(-sys.float_info.max, sys.float_info.max)}."
             )
             raise ValueError(msg)

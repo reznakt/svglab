@@ -1029,7 +1029,7 @@ class PathData(  # ruff: ignore[PLW1641]
                 return value
             case _:
                 msg = f"Expected str or {cls.__name__}, got {type(value)}"
-                raise TypeError(msg)
+                raise ValueError(msg)
 
     def __apply_shorthand_formatting(self) -> PathData:
         """Apply shorthand formatting based on the formatter settings."""

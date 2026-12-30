@@ -5,7 +5,7 @@ use pyo3::create_exception;
 use pyo3::exceptions::{PyException, PyMemoryError, PyOSError, PyValueError};
 
 create_exception!(
-    _resvg,
+    svglab._resvg,
     RenderError,
     PyException,
     "Raised when an SVG document cannot be rasterized."
@@ -29,7 +29,11 @@ impl From<Error> for PyErr {
             Error::Render(message) => RenderError::new_err(message),
             Error::Io { path, source } => match source.raw_os_error() {
                 Some(errno) => {
-                    PyOSError::new_err((errno, source.to_string(), path.display().to_string()))
+                    let message = source.to_string();
+                    let message = message
+                        .strip_suffix(&format!(" (os error {errno})"))
+                        .unwrap_or(&message);
+                    PyOSError::new_err((errno, message.to_owned(), path.display().to_string()))
                 }
                 None => std::io::Error::new(source.kind(), format!("{}: {source}", path.display()))
                     .into(),

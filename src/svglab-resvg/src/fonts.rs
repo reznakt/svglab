@@ -92,6 +92,10 @@ fn load_fonts(options: &FontOptions) -> Result<Arc<fontdb::Database>, Error> {
     }
 
     for dir in &options.font_dirs {
+        std::fs::read_dir(dir).map_err(|source| Error::Io {
+            path: dir.clone(),
+            source,
+        })?;
         fonts.load_fonts_dir(dir);
     }
 
