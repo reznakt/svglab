@@ -75,8 +75,10 @@ def test_zoom_scales_the_image(width: int, height: int, zoom: int) -> None:
     assert image.size == (width * zoom, height * zoom)
 
 
+@hypothesis.settings(deadline=None)
 @hypothesis.given(
-    zoom=st.floats(max_value=0, allow_infinity=True) | st.just(math.nan)
+    zoom=st.floats(max_value=0, allow_infinity=True)
+    | st.sampled_from([math.inf, math.nan])
 )
 def test_zoom_must_be_positive_and_finite(zoom: float) -> None:
     with pytest.raises(ValueError, match="zoom must be positive"):

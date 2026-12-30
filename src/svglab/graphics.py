@@ -168,9 +168,9 @@ def _compute_render_size(
         >>> _compute_render_size(Svg(viewBox=(-10, 0, 930, 1000)))
         (930.0, 1000.0)
         >>> _compute_render_size(
-        ...     Svg(viewBox=(-10, 0, 930, 1000)), width=930
+        ...     Svg(viewBox=(-10, 0, 930, 1000)), width=465
         ... )
-        (930.0, 1000.0)
+        (465.0, 500.0)
         >>> _compute_render_size(
         ...     Svg(height=Length(500), viewBox=(0, 0, 100, 200))
         ... )

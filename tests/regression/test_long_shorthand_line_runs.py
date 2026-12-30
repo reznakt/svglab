@@ -1,6 +1,6 @@
 import pytest
 
-from svglab import HorizontalLineTo, PathData
+from svglab import LineTo, PathData, Point
 from svglab.serialize import Formatter
 
 
@@ -18,7 +18,9 @@ def long_path() -> PathData:
 def test_long_shorthand_run_resolves_the_end_point(
     long_path: PathData,
 ) -> None:
-    assert long_path[-1] == HorizontalLineTo(_COMMAND_COUNT - 1)
+    long_path.line_to(Point(1, 1), relative=True)
+
+    assert long_path[-1] == LineTo(Point(_COMMAND_COUNT, 1))
 
 
 def test_long_shorthand_run_serializes_relative(
