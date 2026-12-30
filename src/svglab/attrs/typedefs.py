@@ -18,6 +18,17 @@ Unparsed: TypeAlias = str
 """Represents a type that is currently not parsed."""
 
 
+def _parse_boolean(value: object) -> object:
+    if not isinstance(value, str):
+        return value
+
+    if value not in {"true", "false"}:
+        msg = f"Invalid boolean: {value!r}"
+        raise ValueError(msg)
+
+    return value == "true"
+
+
 # common string literals
 All: TypeAlias = Literal["all"]
 Auto: TypeAlias = Literal["auto"]
@@ -54,7 +65,9 @@ AbsoluteSize: TypeAlias = Literal[
 ]
 Angle: TypeAlias = AngleType
 Anything: TypeAlias = str
-Boolean: TypeAlias = bool
+Boolean: TypeAlias = Annotated[
+    bool, pydantic.BeforeValidator(_parse_boolean)
+]
 Character: TypeAlias = Annotated[
     str, pydantic.Field(min_length=1, max_length=1)
 ]

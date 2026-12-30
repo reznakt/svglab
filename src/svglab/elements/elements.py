@@ -51,6 +51,7 @@ from svglab.attrs.attrdefs import (
     DxNumberAttr,
     DyListOfLengthsAttr,
     DyNumberAttr,
+    EdgeModeAttr,
     ElevationAttr,
     ExternalResourcesRequiredAttr,
     FilterResAttr,
@@ -94,6 +95,7 @@ from svglab.attrs.attrdefs import (
     MediaAttr,
     MethodAttr,
     ModeAttr,
+    NameAnythingAttr,
     NameNameAttr,
     NumOctavesAttr,
     OffsetNumberPercentageAttr,
@@ -379,6 +381,7 @@ class Animate(
     AnimationValueAttrs,
     ConditionalProcessingAttrs,
     XlinkAttrs,
+    ExternalResourcesRequiredAttr,
     AnimationElement,
     Element,
 ):
@@ -548,7 +551,6 @@ class FeBlend(
 class FeColorMatrix(
     ClassAttr,
     InAttr,
-    In2Attr,
     StyleAttr,
     TypeFeColorMatrixAttr,
     ValuesListOfNumbersAttr,
@@ -587,6 +589,7 @@ class FeConvolveMatrix(
     BiasAttr,
     ClassAttr,
     DivisorAttr,
+    EdgeModeAttr,
     InAttr,
     KernelMatrixAttr,
     KernelUnitLengthAttr,
@@ -857,7 +860,7 @@ class FontFaceFormat(StringAttr, Element):
 
 
 @final
-class FontFaceName(StringAttr, Element):
+class FontFaceName(NameAnythingAttr, Element):
     pass
 
 
@@ -1023,6 +1026,7 @@ class Marker(
 
 @final
 class Mask(
+    ConditionalProcessingAttrs,
     ClassAttr,
     ExternalResourcesRequiredAttr,
     HeightAttr,
@@ -1063,6 +1067,7 @@ class Mpath(XlinkAttrs, ExternalResourcesRequiredAttr, Element):
 
 @final
 class Pattern(
+    ConditionalProcessingAttrs,
     XlinkAttrs,
     ClassAttr,
     ExternalResourcesRequiredAttr,
@@ -1241,6 +1246,7 @@ class Script(
 @final
 class Set(
     AnimationAttributeTargetAttrs,
+    ConditionalProcessingAttrs,
     XlinkAttrs,
     ExternalResourcesRequiredAttr,
     ToAttr,
