@@ -31,7 +31,7 @@ AngleUnit: TypeAlias = Literal["deg", "grad", "rad", "turn"] | None
 
 _convert: Final[Converter[Angle, AngleUnit]] = make_converter(
     conversion_table={
-        ("deg", "grad"): 10 / 9,
+        ("grad", "deg"): 0.9,
         ("rad", "deg"): 180 / math.pi,
         ("turn", "deg"): 360,
         (None, "deg"): 1,
