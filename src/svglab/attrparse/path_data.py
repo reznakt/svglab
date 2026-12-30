@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import abc
 import contextlib
-from collections.abc import Generator, Iterable, MutableSequence
+from collections.abc import Generator, Iterable, Iterator, MutableSequence
 
 import lark
 import pydantic_core
@@ -1350,6 +1350,10 @@ class PathData(  # ruff: ignore[PLW1641]
         return len(self.__commands)
 
     @override
+    def __iter__(self) -> Iterator[PathCommand]:
+        return iter(self.__commands)
+
+    @override
     def __rmatmul__(self, other: TransformFunction) -> Self:
         # a shorthand line command takes the other coordinate from the current
         # point, which only translations and scalings preserve
@@ -1442,7 +1446,7 @@ class _Transformer(lark.Transformer[lark.Token, PathData]):
                     relative = "relative" in name
 
                     for command in commands:
-                        assert isinstance(command, PathCommand)
+                        assert isinstance(command, _PathCommandBase)
                         _add_command(path_data, command, relative=relative)
 
         return path_data

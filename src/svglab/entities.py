@@ -115,6 +115,14 @@ _REFERENCE_ATTR_NAMES: Final[tuple[AttributeName, ...]] = (
 )
 """Attributes that may hold an IRI reference to another element."""
 
+_NORMALIZED_TO_ATTR_NAME: Final = dict(ATTR_NAME_TO_NORMALIZED.inverse)
+"""Attribute names keyed by their normalized names."""
+
+_NORMALIZED_TO_ELEMENT_NAME: Final = dict(
+    ELEMENT_NAME_TO_NORMALIZED.inverse
+)
+"""Element names keyed by their normalized names."""
+
 
 class StrokeWidthScaled:
     """The element's `stroke-width` attribute should be scaled."""
@@ -624,10 +632,10 @@ def element_name(element: Element, /) -> str:
         'foo'
 
     """
-    if isinstance(element, UnknownElement):
+    if type(element) is UnknownElement:
         return element.element_name
 
-    return ELEMENT_NAME_TO_NORMALIZED.inverse[type(element).__name__]
+    return _NORMALIZED_TO_ELEMENT_NAME[type(element).__name__]
 
 
 class Entity(BaseModel, metaclass=abc.ABCMeta):
@@ -806,7 +814,6 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
         # `model_dump()` would walk the ancestor chain via `parent`
         extra = self.model_extra or {}
         fields = type(self).model_fields
-        normalized = ATTR_NAME_TO_NORMALIZED
         result: dict[AttributeName, object] = {}
 
         # only fields that were set can hold a non-`None` value
@@ -814,7 +821,7 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
             if name in extra or name not in fields:
                 continue
 
-            attr = normalized.inverse.get(name)
+            attr = _NORMALIZED_TO_ATTR_NAME.get(name)
 
             if attr is None:
                 continue

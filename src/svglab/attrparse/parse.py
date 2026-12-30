@@ -50,7 +50,11 @@ def _get_grammar_path(grammar: LiteralString) -> pathlib.Path:
 
 
 @functools.cache
-def _get_parser(*, grammar: LiteralString) -> lark.Lark:
+def _get_parser(
+    *,
+    grammar: LiteralString,
+    transformer: type[lark.Transformer[lark.Token, _ReturnT]],
+) -> lark.Lark:
     return lark.Lark.open(
         grammar_filename=str(_get_grammar_path(grammar)),
         rel_to=None,
@@ -59,6 +63,7 @@ def _get_parser(*, grammar: LiteralString) -> lark.Lark:
         ordered_sets=False,
         parser="lalr",
         propagate_positions=False,
+        transformer=transformer(),
     )
 
 
@@ -84,12 +89,11 @@ def parse(
         ValueError: If a parsing error occurs.
 
     """
-    parser = _get_parser(grammar=grammar)
+    parser = _get_parser(grammar=grammar, transformer=type(transformer))
 
     try:
-        tree = parser.parse(text)
-        return transformer.transform(tree)
-    except lark.LarkError as e:
+        return cast(_ReturnT, parser.parse(text))
+    except (lark.LarkError, ValueError) as e:
         msg = f"Failed to parse text with grammar {grammar!r}. Reason: \n\n{e}"
         raise ValueError(msg) from e
 

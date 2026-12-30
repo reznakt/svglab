@@ -85,9 +85,7 @@ def beautifulsoup_to_str(
         case bs4.NavigableString(), _:
             result = _make_soup(element).decode(formatter=_BsFormatter())
         case bs4.Tag(), True:
-            soup = _make_soup(element)
-
-            result = soup.prettify(formatter=_BsFormatter())
+            result = element.prettify(formatter=_BsFormatter())
         case bs4.Tag(), False:
             result = element.decode(formatter=_BsFormatter())
         case _:

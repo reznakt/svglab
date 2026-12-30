@@ -109,13 +109,11 @@ def convert(
         The converted model.
 
     """
+    target_fields = target_type.model_fields
     common_fields = {
         name
-        for name in (
-            type(source).model_fields.keys()
-            & target_type.model_fields.keys()
-        )
-        if target_type.model_fields[name].init is not False
+        for name in type(source).model_fields.keys() & target_fields.keys()
+        if target_fields[name].init is not False
     }
 
     data = {
@@ -127,9 +125,10 @@ def convert(
     if source.model_extra is not None:
         data |= source.model_extra
 
-    target = target_type.model_validate(data, strict=strict)
+    if deepcopy:
+        data = copy.deepcopy(data)
 
-    return copy.deepcopy(target) if deepcopy else target
+    return target_type.model_validate(data, strict=strict)
 
 
 def _parse_list(

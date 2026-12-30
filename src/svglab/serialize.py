@@ -682,10 +682,14 @@ def _serialize(
                 else formatter.list_separator
             )
             result = separator.join(
-                _serialize(
-                    v, bool_mode=bool_mode, precision_group=precision_group
-                )
-                for v in items
+                [
+                    _serialize(
+                        v,
+                        bool_mode=bool_mode,
+                        precision_group=precision_group,
+                    )
+                    for v in items
+                ]
             )
         case _:
             msg = f"Values of type {type(value)} are not serializable"
@@ -721,14 +725,14 @@ def serialize(
     precision_group: _PrecisionGroup = "general",
 ) -> str | tuple[str, ...]:
     """Return an SVG-friendly string representation of the given value(s)."""
-    results = tuple(
+    results = [
         _serialize(
             value, bool_mode=bool_mode, precision_group=precision_group
         )
         for value in values
-    )
+    ]
 
-    return results[0] if len(results) == 1 else results
+    return results[0] if len(results) == 1 else tuple(results)
 
 
 def _get_attr_precision_group(
