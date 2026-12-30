@@ -3,26 +3,14 @@
 This module defines the `Point` class, which represents a point in 2D space.
 
 The `Point` class is used to define the `<list-of-points>` type in SVG.
-
-Use the `Point` class to represent points in SVG. Use `PointType` in Pydantic
-fields.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterator
 
-import lark
-from typing_extensions import (
-    Annotated,
-    Self,
-    SupportsComplex,
-    TypeAlias,
-    final,
-    override,
-)
+from typing_extensions import Self, SupportsComplex, final, override
 
-from svglab.attrparse.parse import FiniteFloat, get_validator, inline_args
 from svglab.attrparse.transform import (
     PointAddSubWithTranslateRMatmul,
     TransformFunction,
@@ -161,14 +149,3 @@ class Point(_Point):
         self, x: SupportsFloatOrIndex, y: SupportsFloatOrIndex, /
     ) -> None:
         super().__init__(float(x), float(y))
-
-
-@inline_args
-class _Transformer(lark.Transformer[lark.Token, Point]):
-    number = FiniteFloat
-    point = Point
-
-
-PointType: TypeAlias = Annotated[
-    Point, get_validator(grammar="point.lark", transformer=_Transformer())
-]

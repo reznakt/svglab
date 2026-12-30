@@ -75,11 +75,6 @@ class SupportsSub(Protocol[_T_contra]):
 
 
 @runtime_checkable
-class SupportsRSub(Protocol[_T_contra]):
-    def __rsub__(self, other: _T_contra, /) -> Self: ...
-
-
-@runtime_checkable
 class SupportsMul(Protocol[_T_contra]):
     def __mul__(self, other: _T_contra, /) -> Self: ...
 

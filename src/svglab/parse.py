@@ -215,7 +215,7 @@ def _convert_element(
             return None
 
 
-def _get_markup_head(markup: _Markup, limit: int = 30) -> str:
+def _get_markup_head(markup: str | bytes, limit: int = 30) -> str:
     match markup:
         case str():
             return (
@@ -225,11 +225,6 @@ def _get_markup_head(markup: _Markup, limit: int = 30) -> str:
             return _get_markup_head(
                 markup.decode(errors="replace"), limit=limit
             )
-        case SupportsRead():
-            return _get_markup_head(markup.read(limit + 1), limit=limit)
-        case pathlib.Path():
-            with markup.open() as file:
-                return _get_markup_head(file, limit=limit)
 
 
 def parse_svg(

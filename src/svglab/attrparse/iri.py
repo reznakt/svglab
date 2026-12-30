@@ -97,29 +97,21 @@ class Iri(CustomSerializable):
         Returns:
             An instance of the Iri class with the parsed components.
 
-        Raises:
-            ValueError: If the IRI is invalid.
-
         """
         if iri.startswith("#"):
             return cls(fragment=iri[1:])
 
-        try:
-            match = rfc3986.misc.IRI_MATCHER.match(iri)
-            assert match is not None  # every component is optional
-            parsed = rfc3986.IRIReference(**match.groupdict())
+        match = rfc3986.misc.IRI_MATCHER.match(iri)
+        assert match is not None  # every component is optional
+        parsed = rfc3986.IRIReference(**match.groupdict())
 
-            return cls(
-                scheme=parsed.scheme,
-                authority=parsed.authority,
-                path=parsed.path,
-                query=parsed.query,
-                fragment=parsed.fragment,
-            )
-
-        except Exception as e:
-            msg = f"Invalid IRI: {iri}"
-            raise ValueError(msg) from e
+        return cls(
+            scheme=parsed.scheme,
+            authority=parsed.authority,
+            path=parsed.path,
+            query=parsed.query,
+            fragment=parsed.fragment,
+        )
 
 
 @final

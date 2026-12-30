@@ -159,32 +159,6 @@ def inline_args(cls: type[_TransformerT]) -> type[_TransformerT]:
     return cast(type[_TransformerT], lark.v_args(inline=True)(cls))
 
 
-def visit_tokens(cls: type[_TransformerT]) -> type[_TransformerT]:
-    """A decorator to make a Lark transformer visit tokens.
-
-    This decorator modifies the `__init__` method of the transformer class
-    to set the `visit_tokens` attribute to `True`.
-
-    Args:
-        cls: The transformer class to decorate.
-
-    Returns:
-        The decorated transformer class.
-
-    """  # ruff: ignore[D401]
-    original_init = cls.__init__
-
-    @functools.wraps(original_init)
-    def new_init(
-        self: _TransformerT, *args: object, **kwargs: object
-    ) -> None:
-        del args, kwargs
-        original_init(self, visit_tokens=True)
-
-    cls.__init__ = new_init
-    return cls
-
-
 class FiniteFloat(float):
     """A `float` subclass that ensures the value is finite."""
 

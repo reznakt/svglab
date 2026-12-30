@@ -1470,8 +1470,6 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
             is_xml=True,
         )
 
-        element.can_be_empty_element = len(self.__children) == 0
-
         for key, value in self.all_attrs().items():
             element[key] = serialize_attr(key, value)
 

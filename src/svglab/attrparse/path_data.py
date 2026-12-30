@@ -31,7 +31,6 @@ from svglab.attrparse.parse import (
     get_validator,
     inline_args,
     parse,
-    visit_tokens,
 )
 from svglab.attrparse.point import Point
 from svglab.attrparse.transform import (
@@ -90,6 +89,7 @@ class ClosePath(_PathCommandBase):
     """
 
 
+@final
 @dataclass(config=DATACLASS_CONFIG)
 class LineTo(_HasEnd, _PhysicalPathCommand):
     """Draw a line from the current point to the given end point (L)."""
@@ -1394,7 +1394,6 @@ class PathData(  # ruff: ignore[PLW1641]
 
 
 @inline_args
-@visit_tokens  # there are a few terminals we want to parse
 class _Transformer(lark.Transformer[lark.Token, PathData]):
     point = Point
     NUMBER = FiniteFloat

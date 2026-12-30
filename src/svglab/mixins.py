@@ -18,7 +18,6 @@ from svglab.protocols import (
     SupportsNeg,
     SupportsRAdd,
     SupportsRMul,
-    SupportsRSub,
     SupportsRTrueDiv,
     SupportsSub,
     SupportsTrueDiv,
@@ -91,16 +90,6 @@ class RAddWithAdd(
         return self + other
 
 
-class RSubWithSub(
-    SupportsRSub[_T_contra], SupportsSub[_T_contra], metaclass=abc.ABCMeta
-):
-    """Implement right subtraction using subtraction."""
-
-    @override
-    def __rsub__(self, other: _T_contra, /) -> Self:
-        return self - other
-
-
 class RMulWithMul(
     SupportsRMul[_T_contra], SupportsMul[_T_contra], metaclass=abc.ABCMeta
 ):
@@ -109,18 +98,6 @@ class RMulWithMul(
     @override
     def __rmul__(self, other: _T_contra, /) -> Self:
         return self * other
-
-
-class RTruedivWithTrueDiv(
-    SupportsRTrueDiv[_T_contra],
-    SupportsTrueDiv[_T_contra],
-    metaclass=abc.ABCMeta,
-):
-    """Implement right true division using true division."""
-
-    @override
-    def __rtruediv__(self, other: _T_contra, /) -> Self:
-        return self / other
 
 
 class NegWithMul(
