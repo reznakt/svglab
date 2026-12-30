@@ -11,6 +11,7 @@ from svglab import <symbol>
 ```
 
 Some stuff to get you started:
+
 - use `parse_svg` to parse an SVG string or file into an `Svg` object,
 - use `Svg` directly to create a new SVG document from scratch,
 - use `.find()` and `.find_all()` to search for elements in the SVG tree,

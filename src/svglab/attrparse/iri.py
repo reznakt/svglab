@@ -33,10 +33,16 @@ class Iri(CustomSerializable):
     """The path on the server, e.g. '/path/to/resource'."""
 
     query: str | None = None
-    """The query string of the IRI, e.g. '?key=value&key2=value2'."""
+    """
+    The query string of the IRI, without the leading `?`, e.g. 'key=value'
+    in 'https://example.com/path?key=value'.
+    """
 
     fragment: str | None = None
-    """The fragment identifier of the IRI, e.g. '#section1'."""
+    """
+    The fragment identifier of the IRI, without the leading `#`, e.g.
+    'section1' in 'https://example.com/path#section1'.
+    """
 
     @functools.cached_property
     def is_local(self) -> bool:

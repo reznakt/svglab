@@ -52,6 +52,8 @@ class Angle(
     - `grad`: gradians
     - `rad`: radians
     - `turn`: turns
+
+    If the unit is set to `None`, the angle is considered to be in degrees.
     """
 
     value: float

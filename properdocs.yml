@@ -3,7 +3,7 @@ site_description: The Python library for parsing, manipulating, and optimizing S
 site_author: Tomáš Režňák
 site_url: https://svglab.rocks/
 
-copyright: Copyright &copy 2024 Tomáš Režňák
+copyright: Copyright &copy; 2024 Tomáš Režňák
 
 repo_url: https://github.com/reznakt/svglab
 edit_uri: edit/main/docs/
@@ -64,7 +64,6 @@ theme:
     - navigation.instant.preview
     - navigation.instant.progress
     - navigation.path
-    - navigation.prune
     - navigation.sections
     - navigation.tabs
     - navigation.tabs.sticky
@@ -122,6 +121,8 @@ plugins:
                   include_inherited: true
             allow_inspection: true
             show_bases: true
+            docstring_options:
+              returns_multiple_items: false
             docstring_style: google
             docstring_section_style: list
             show_if_no_docstring: true

@@ -66,14 +66,16 @@ class RenderOptions:
 
     font_dirs: _FrozenSequence[pathlib.Path] = ()
     """
-    Directories to load extra fonts from, recursively. Files that are not
-    fonts are skipped.
+    Directories to load extra fonts from, recursively. Only files with a
+    `.ttf`, `.ttc`, `.otf` or `.otc` extension are loaded, and those that
+    are not valid fonts are skipped.
     """
 
     font_family: str | None = None
     """
-    The font family to use where the document specifies none. If `None`, the
-    family the system resolves `serif` to is used.
+    The font family to use where the document specifies none. It is taken
+    as a family name, so a generic family such as `sans-serif` is not
+    recognized. If `None`, the family that `serif` resolves to is used.
     """
 
     font_files: _FrozenSequence[pathlib.Path] = ()
@@ -87,8 +89,8 @@ class RenderOptions:
 
     languages: _FrozenSequence[str] = ("en",)
     """
-    The languages used to resolve the `systemLanguage` attribute, in order of
-    preference, as language tags such as `en` or `en-US`.
+    The languages used to resolve the `systemLanguage` attribute, as language
+    tags such as `en` or `en-US`.
     """
 
     monospace_family: str | None = None
@@ -128,7 +130,9 @@ class RenderOptions:
     """
     A CSS stylesheet injected into the document. Its rules override the
     document's own presentation attributes, which makes it a way to restyle a
-    document for a single render without editing the tree.
+    document for a single render without editing the tree. Unless marked
+    `!important`, its rules lose to `style` attributes and to equally or more
+    specific rules of the document.
     """
 
     text_rendering: TextRendering = "optimizeLegibility"

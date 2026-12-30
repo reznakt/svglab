@@ -224,7 +224,10 @@ List: TypeAlias = Annotated[
     list[_T],
     _get_validator(functools.partial(_parse_list, collection=list)),
 ]
-"""Pydantic field for a list of strings. Uses `_parse_list` as a validator."""
+"""
+Pydantic field for a whitespace- or comma-separated list. Uses
+`_parse_list` as a validator.
+"""
 
 SemicolonList: TypeAlias = Annotated[
     list[_T],
@@ -240,7 +243,10 @@ Tuple: TypeAlias = Annotated[
     tuple[*_Ts],
     _get_validator(functools.partial(_parse_list, collection=tuple)),
 ]
-"""Pydantic field for a tuple of strings. Uses `_parse_list` as a validator."""
+"""
+Pydantic field for a whitespace- or comma-separated tuple. Uses
+`_parse_list` as a validator.
+"""
 
 
 class BaseModel(pydantic.BaseModel):

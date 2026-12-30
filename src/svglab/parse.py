@@ -158,7 +158,7 @@ def _convert_element(
     invalid_attrs: _InvalidAttrs,
     dropped: list[_DroppedAttr],
 ) -> Entity | None:
-    """Convert a BeautifulSoup element to an `Element` instance.
+    """Convert a BeautifulSoup element to an `Entity` instance.
 
     Args:
         backend: A BeautifulSoup element to convert.
@@ -166,10 +166,13 @@ def _convert_element(
         dropped: A list to which every dropped attribute is appended.
 
     Returns:
-        An `Element` instance representing the given BeautifulSoup element.
+        An `Entity` instance representing the given BeautifulSoup element,
+        or `None` if it has no counterpart (such as whitespace-only text or
+        a processing instruction).
 
     Raises:
-        TypeError: If the given element cannot be converted.
+        pydantic.ValidationError: If an attribute cannot be parsed and
+            `invalid_attrs` is 'raise'.
 
     """
     match backend:
@@ -243,6 +246,7 @@ def parse_svg(
 
     Args:
         markup: Representation of the SVG document to parse. Can be a
+
             - `str` - SVG markup as a string.
             - `bytes` - SVG markup as bytes.
             - `SupportsRead[str]` - A file-like object that returns strings.
@@ -255,6 +259,7 @@ def parse_svg(
 
         invalid_attrs: What to do with an attribute whose value cannot be
             parsed. Defaults to 'raise'.
+
             - 'raise' - Raise a `ValueError`.
             - 'warn' - Drop the attribute and emit a
               `SvgInvalidAttributeWarning` for it.
@@ -275,6 +280,7 @@ def parse_svg(
         ImportError: If `parser` is 'html5lib' and the `html5lib` extra
             is not installed
         bs4.FeatureNotFound: If any other parser is not available
+        OSError: If the file cannot be read
 
     Examples:
         >>> parse_svg("<svg><rect/></svg>")

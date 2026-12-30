@@ -142,7 +142,8 @@ def _compute_render_size(
     Raises:
         TypeError: If the provided `svg` is not an `svg` element.
         ValueError: If the width and height cannot be determined from the SVG
-            element or the provided parameters.
+            element or the provided parameters, or if `width` or `height`
+            is not positive.
 
     Examples:
         >>> from svglab import Svg, Length

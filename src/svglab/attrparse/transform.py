@@ -265,7 +265,7 @@ class Rotate(_Rotate):
 
         Args:
             angle: The angle to rotate the shape by, in degrees. The rotation
-                is counter-clockwise.
+                is clockwise, as the y-axis points down.
             cx: The x-coordinate of the point to rotate around. If not given,
                 is assumed to be 0.
             cy: The y-coordinate of the point to rotate around. If not given,

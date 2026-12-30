@@ -107,7 +107,7 @@ def make_converter(
         accepts an object with a `value` and `unit` attribute, and a target
         unit. It returns a new object with the converted value and unit.
         If the conversion is not possible,
-        a `SvgUnitConversionError` is raised.
+        an `SvgUnitConversionError` is raised.
 
     """
     graph = _table_to_graph(conversion_table)

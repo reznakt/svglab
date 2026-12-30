@@ -84,7 +84,7 @@ class ClosePath(_PathCommandBase):
     """Close the current subpath (Z).
 
     The subpath is closed by drawing a straight line from the current
-    point to current subpath's initial point.
+    point to the current subpath's initial point.
 
     """
 
@@ -166,7 +166,9 @@ class SmoothQuadraticBezierTo(_HasEnd, _PhysicalPathCommand):
 
     The curve is drawn from the current point to the end point. The control
     point is calculated based on the previous command as a reflection of the
-    previous control point across the end point of the previous command.
+    previous control point across the end point of the previous command. If
+    the previous command is not a `Q` or `T`, the control point is the current
+    point.
     """
 
     end: Point
@@ -184,7 +186,9 @@ class SmoothCubicBezierTo(_HasEnd, _PhysicalPathCommand):
     The curve is drawn from the current point to the end point. The first
     control point is calculated based on the previous command as a reflection
     of the second control point of the previous command across the end point
-    of the previous command. The second control point is given as an argument.
+    of the previous command. If the previous command is not a `C` or `S`, the
+    first control point is the current point. The second control point is
+    given as an argument.
     """
 
     control2: Point
@@ -257,6 +261,7 @@ class ArcTo(_HasEnd, _PhysicalPathCommand):
 
     The arc is drawn from the current point to the end point using the
     following parameters:
+
     - `radii`: The radii of the arc.
     - `angle`: The x-axis rotation angle in degrees.
     - `large`: A flag indicating whether the arc is large or small.
@@ -454,10 +459,11 @@ def _quadratic_control_at(path_data: PathData, idx: int) -> Point:
     """Compute the control point for a smooth quadratic Bézier command (`T`).
 
     The control point is calculated based on the previous command. If the
-    previous command is a quadratic Bézier command (`Q`), the control point
-    is the reflection of the previous control point across the end point of
-    the previous command. If the previous command is of any other type, the
-    control point is coincident with the end point of the previous command.
+    previous command is a quadratic Bézier command (`Q` or `T`), the control
+    point is the reflection of the previous control point across the end
+    point of the previous command. If the previous command is of any other
+    type, the control point is coincident with the end point of the previous
+    command.
 
     Args:
         path_data: The path containing the command.
@@ -515,11 +521,11 @@ def _cubic_control_at(path_data: PathData, idx: int) -> Point:
     """Compute the first control point for a smooth cubic Bézier command (`S`).
 
     The control point is calculated based on the previous command. If the
-    previous command is a cubic Bézier command (`C`), the control point is the
-    reflection of the second control point of the previous command across the
-    end point of the previous command. If the previous command is of any other
-    type, the control point is coincident with the end point of the previous
-    command.
+    previous command is a cubic Bézier command (`C` or `S`), the control point
+    is the reflection of the second control point of the previous command
+    across the end point of the previous command. If the previous command is
+    of any other type, the control point is coincident with the end point of
+    the previous command.
 
     Args:
         path_data: The path containing the command.
@@ -700,6 +706,10 @@ class PathData(  # ruff: ignore[PLW1641]
     methods for building a path by adding commands. `PathData` is also
     a `MutableSequence` of `PathCommand` instances.
 
+    A non-empty path always starts with a `MoveTo` command. A change that
+    would make it start with any other command raises
+    `SvgPathMissingMoveToError`.
+
     Args:
         iterable: An iterable of `PathCommand` instances (for example,
             another `PathData` instance).
@@ -723,6 +733,10 @@ class PathData(  # ruff: ignore[PLW1641]
         LineTo(end=Point(x=110.0, y=110.0))
         >>> path_data.close()
         PathData(MoveTo(end=Point(x=10.0, y=10.0)), ClosePath())
+        >>> PathData().line_to(Point(10, 10))
+        Traceback (most recent call last):
+            ...
+        svglab.errors.SvgPathMissingMoveToError: Path must start with ...
 
     """
 
@@ -919,7 +933,8 @@ class PathData(  # ruff: ignore[PLW1641]
         The curve is drawn from the current point to the end point. The
         control point is calculated based on the previous command as a
         reflection of the previous control point across the end point of the
-        previous command.
+        previous command. If the previous command is not a `Q` or `T`, the
+        control point is the current point.
 
         Args:
             end: The end point of the curve.
@@ -942,8 +957,9 @@ class PathData(  # ruff: ignore[PLW1641]
         The curve is drawn from the current point to the end point. The first
         control point is calculated based on the previous command as a
         reflection of the second control point of the previous command across
-        the end point of the previous command. The second control point is
-        given as an argument.
+        the end point of the previous command. If the previous command is not
+        a `C` or `S`, the first control point is the current point. The second
+        control point is given as an argument.
 
         Args:
             control2: The second control point of the curve.

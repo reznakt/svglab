@@ -1335,15 +1335,17 @@ class Svg(
                 or a file-like object.
             pretty: Whether to produce pretty-printed XML.
             trailing_newline: Whether to add a trailing newline to the file.
-            formatter: The formatter to use for serialization.
+            formatter: The formatter to use for serialization. If `None`,
+                the current formatter is used.
 
         Raises:
             TypeError: If `path_or_file` is neither a path nor a file-like
                 object.
+            OSError: If the file cannot be written.
 
         Examples:
             >>> import sys
-            >>> from svglab import Rect, Svg
+            >>> from svglab import Formatter, Rect, Svg
             >>> svg = Svg(id="foo").add_child(Rect())
             >>> formatter = Formatter(indent=4)
             >>> svg.save(
@@ -1387,8 +1389,8 @@ class Svg(
         remains unchanged.
 
         If the `viewBox` is not set, the method uses the `width` and `height`
-        attributes to calculate the initial viewBox. If the `width`
-        and `height` attributes are not set, the method raises an exception.
+        attributes to calculate the initial viewBox. If either of them is not
+        set, the method raises an exception.
 
         The new `viewBox` must have the same aspect ratio as the old `viewBox`.
         If the aspect ratios differ, the method raises an exception.
@@ -1487,7 +1489,8 @@ class Svg(
 
         Args:
             options: The renderer options, such as the default font and the
-                resolution.
+                resolution. If `None`, the defaults of `RenderOptions` are
+                used.
             background: The background color of the rendered image. If `None`,
                 the background is transparent.
             height: The height of the rendered image, in pixels. If `None`, the
@@ -1495,7 +1498,8 @@ class Svg(
             width: The width of the rendered image, in pixels. If `None`, the
                 width attribute of the SVG element is used.
             zoom: The zoom level to use when rendering the image. A zoom level
-                of 1 means no zoom, 2 means 200%, and so on.
+                of 1 means no zoom, 2 means 200%, and so on. The zoom also
+                multiplies the size given by `width` and `height`.
 
         Returns:
             The rendered image.
@@ -1511,7 +1515,7 @@ class Svg(
             SvgRenderError: If the document cannot be rasterized.
 
         Examples:
-            >>> from svglab import Color, Svg, Length, resvg
+            >>> from svglab import Color, Length, RenderOptions, Svg
             >>> svg = Svg(width=Length(20), height=Length(10))
             >>> svg.render().size
             (20, 10)
@@ -1543,7 +1547,15 @@ class Svg(
         self.render().show()
 
     def to_data_uri(self) -> str:
-        """Convert the SVG document fragment to a base64-encoded data URI."""
+        """Convert the SVG document fragment to a base64-encoded data URI.
+
+        The document is serialized with `MINIMAL_FORMATTER`, whatever the
+        current formatter is.
+
+        Returns:
+            The data URI of the document.
+
+        """
         xml = self.to_xml(formatter=MINIMAL_FORMATTER)
         b64 = base64.b64encode(xml.encode()).decode()
 

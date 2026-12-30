@@ -44,16 +44,19 @@ class _Point(
 
     @classmethod
     def from_complex(cls, value: complex, /) -> Self:
+        """Create a point from a complex number."""
         return cls(value.real, value.imag)
 
     @classmethod
     def zero(cls) -> Self:
+        """Return the point at the origin."""
         return cls(0, 0)
 
     def line_reflect(self, center: Self) -> Self:
-        """Reflect this point across a line defined by a center point.
+        """Reflect this point through a center point.
 
         Given a center point, this method returns a new point such that:
+
         - this point, the center point, and the new point are collinear, and
         - the distance between this point and the center point is equal to the
           distance between the center point and the new point.
