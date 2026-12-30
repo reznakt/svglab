@@ -100,6 +100,9 @@ class Angle(
     def __mul__(self, other: float) -> Self:
         return type(self)(value=self.value * other, unit=self.unit)
 
+    def __bool__(self) -> bool:
+        return bool(self.value)
+
     @override
     def __float__(self) -> float:
         return self.to(None).value
