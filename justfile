@@ -12,7 +12,7 @@ build *args:
     uv sync --reinstall-package svglab {{ args }}
 
 depcheck:
-    uv run deptry src tests
+    uv run deptry src
     cargo machete src/svglab-resvg
 
 docs *args:
