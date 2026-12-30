@@ -85,9 +85,9 @@ def convert(
 ) -> _BaseModelT:
     """Convert a pydantic model to another pydantic model.
 
-    Fields that are defined on both models are copied over. If the source model
-    has extra fields, they are included in the new model as well. Other fields
-    are discarded.
+    Fields that are defined on both models and are not `None` are copied over.
+    If the source model has extra fields, they are included in the new model as
+    well. Other fields are discarded.
 
     Fields that are not part of the initializer are never copied. Such fields
     hold state that belongs to the source instance rather than to its value.
@@ -118,7 +118,11 @@ def convert(
         if target_type.model_fields[name].init is not False
     }
 
-    data = {field: getattr(source, field) for field in common_fields}
+    data = {
+        field: value
+        for field in common_fields
+        if (value := getattr(source, field)) is not None
+    }
 
     if source.model_extra is not None:
         data |= source.model_extra

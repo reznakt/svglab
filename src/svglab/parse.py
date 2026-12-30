@@ -187,7 +187,7 @@ def _convert_element(
                 backend.name, UnknownElement
             )
 
-            attrs = {"prefix": backend.prefix} | {
+            attrs = {"prefix": backend.prefix or None} | {
                 k: str(v).strip(XML_WHITESPACE)
                 for k, v in backend.attrs.items()
             }

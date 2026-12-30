@@ -633,7 +633,9 @@ def element_name(element: Element, /) -> str:
 class Entity(BaseModel, metaclass=abc.ABCMeta):
     """The base class of the SVG element hierarchy."""
 
-    parent: Element | None = pydantic.Field(default=None, init=False)
+    parent: Element | None = pydantic.Field(
+        default=None, init=False, frozen=True
+    )
 
     def to_xml(
         self, *, pretty: bool = True, formatter: Formatter | None = None
@@ -866,6 +868,10 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
     def __delitem__(self, key: str) -> None:
         assert self.model_extra is not None, "model_extra is None"
         del self.model_extra[key]
+
+    def __contains__(self, key: object) -> bool:
+        assert self.model_extra is not None, "model_extra is None"
+        return key in self.model_extra
 
     # endregion
     # region Equality and Representation
@@ -1401,9 +1407,11 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
         return self.__references_element_in(self.__document_ids())
 
     def __document_ids(self) -> frozenset[str]:
+        root = self.get_root()
+
         return frozenset(
             element.id
-            for element in self.get_root().find_all()
+            for element in itertools.chain([root], root.find_all())
             if element.id is not None
         )
 
