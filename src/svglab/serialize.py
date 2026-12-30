@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import contextvars
 import dataclasses
+import decimal
 import functools
 import math
 from collections.abc import Iterable, Mapping, Sequence
@@ -361,7 +362,8 @@ class Formatter:
     spaces_around_attrs: bool = False
     """
     Whether to add spaces around attribute values. For example,
-    `fill=" red "` instead of `fill="red"`.
+    `fill=" red "` instead of `fill="red"`. The values of `id`, `xml:*`
+    attributes and namespace declarations are never padded.
     """
 
     spaces_around_function_args: bool = False
@@ -558,8 +560,6 @@ def _serialize_number(
     """
     formatter = get_current_formatter()
 
-    # make sure the number is always a float and not an int, so that str()
-    # always includes the decimal point
     number = float(number)
     number = round(
         number,
@@ -579,30 +579,22 @@ def _serialize_number(
         )
     )
 
-    exponent = 0
-    # remember the sign before the always-positive mantissa replaces `number`
-    sign = "-" if number < 0 else ""
+    # repr() gives the shortest digits that read back as the same float
+    value = decimal.Decimal(repr(number))
+    exponent = value.adjusted() if use_scientific else 0
+    mantissa = decimal.Decimal(repr(float(value.scaleb(-exponent))))
 
-    # the mantissa gets formatted just like a regular number, at the end we add
-    # the sign and the exponent
-    if use_scientific:
-        exponent = math.floor(math.log10(abs_value))
-        number = abs_value / 10**exponent
+    # `f` never switches to scientific notation, `z` drops the sign of -0
+    result = format(mantissa.normalize(), "zf")
 
-    # `z` is `str()` except that it drops the sign of a negative zero
-    result = format(number, "z")
-
-    if not formatter.show_decimal_part_if_int:
-        result = result.removesuffix(".0")
+    if formatter.show_decimal_part_if_int and "." not in result:
+        result += ".0"
 
     if formatter.strip_leading_zero and result.startswith(("0.", "-0.")):
-        no_sign = result.removeprefix("-")
-        result = sign + no_sign[1:]
+        result = result.replace("0.", ".", 1)
 
     if use_scientific:
-        exponent_sign = "-" if exponent < 0 else "+"
-        exponent_str = str(abs(exponent)).zfill(2)
-        result = f"{sign}{result}e{exponent_sign}{exponent_str}"
+        result += f"e{exponent:+03d}"
 
     return result
 
@@ -771,7 +763,9 @@ def serialize_attr(name: str, value: object) -> str:
     )
     formatter = get_current_formatter()
 
-    if formatter.spaces_around_attrs:
+    if formatter.spaces_around_attrs and not (
+        name in {"id", "xmlns"} or name.startswith(("xml:", "xmlns:"))
+    ):
         result = f" {result} "
 
     return result

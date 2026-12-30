@@ -94,4 +94,4 @@ def beautifulsoup_to_str(
             msg = f"Unsupported type: {type(element)}"
             raise TypeError(msg)
 
-    return result.strip()
+    return result.strip() if pretty else result
