@@ -83,7 +83,12 @@ class _Point(
 
     @override
     def __rmatmul__(self, other: TransformFunction) -> Self:
-        a, b, c, d, e, f = other.to_matrix().to_tuple()
+        try:
+            matrix = other.to_matrix()
+        except AttributeError:
+            return NotImplemented
+
+        a, b, c, d, e, f = matrix.to_tuple()
 
         x = a * self.x + c * self.y + e
         y = b * self.x + d * self.y + f

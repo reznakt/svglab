@@ -77,7 +77,12 @@ class SubWithNeg(
 
     @override
     def __sub__(self, other: _SupportsNegT_contra, /) -> Self:
-        return self + -other
+        try:
+            negated = -other
+        except TypeError:
+            return NotImplemented
+
+        return self + negated
 
 
 class RAddWithAdd(
@@ -119,7 +124,12 @@ class TrueDivWithMul(
 
     @override
     def __truediv__(self, other: _SupportsRTrueDivT_contra, /) -> Self:
-        return self * (1 / other)
+        try:
+            reciprocal = 1 / other
+        except TypeError:
+            return NotImplemented
+
+        return self * reciprocal
 
 
 class FloatMulDiv(

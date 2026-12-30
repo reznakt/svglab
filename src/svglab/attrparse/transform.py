@@ -730,7 +730,12 @@ class PointAddSubWithTranslateRMatmul(
 
     @override
     def __add__(self, other: PointLike, /) -> Self:
-        return Translate(other.x, other.y) @ self
+        try:
+            translate = Translate(other.x, other.y)
+        except AttributeError:
+            return NotImplemented
+
+        return translate @ self
 
 
 @inline_args
