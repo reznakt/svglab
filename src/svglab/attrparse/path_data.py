@@ -1367,6 +1367,13 @@ class PathData(  # ruff: ignore[PLW1641]
         )
 
     @override
+    def __iadd__(self, values: Iterable[PathCommand] | Point, /) -> Self:
+        if isinstance(values, Point):
+            return self + values
+
+        return super().__iadd__(values)
+
+    @override
     def __eq__(self, other: object) -> bool:
         if not basic_compare(other, self=self):
             return False
