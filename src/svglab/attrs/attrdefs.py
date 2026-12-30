@@ -849,9 +849,9 @@ class OverlineThicknessAttr(_Attr):
 
 
 class PaintOrderAttr(_Attr):
-    paint_order: (
-        Attr[Literal["normal", "fill", "stroke", "markers"]] | Inherit
-    ) = None
+    paint_order: Attr[
+        Literal["normal", "fill", "stroke", "markers"] | Inherit
+    ] = None
 
 
 class Panose1Attr(_Attr):
@@ -1012,7 +1012,7 @@ class RotateListOfNumbersAttr(_Attr):
 
 
 class RotateNumberAutoAutoReverseAttr(_Attr):
-    rotate: Attr[Number] | Auto | Literal["auto-reverse"] = None
+    rotate: Attr[Number | Auto | Literal["auto-reverse"]] = None
 
 
 class RxAttr(_Attr):
