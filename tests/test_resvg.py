@@ -153,10 +153,8 @@ def test_options_reject_an_unknown_rendering_mode() -> None:
 
 
 def test_options_reject_an_invalid_default_size() -> None:
-    svg = Svg(width=Length(4), height=Length(4))
-
-    with pytest.raises(ValueError, match="invalid default_size"):
-        svg.render(RenderOptions(default_size=(0, 0)))
+    with pytest.raises(ValueError, match="default_size"):
+        RenderOptions(default_size=(0, 0))
 
 
 def test_options_are_immutable() -> None:
