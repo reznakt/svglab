@@ -20,6 +20,8 @@ from typing_extensions import (
     override,
 )
 
+from svglab.constants import XML_WHITESPACE
+
 
 _T = TypeVar("_T")
 _ListOrTupleT = TypeVar("_ListOrTupleT", list[str], tuple[str, ...])
@@ -159,7 +161,11 @@ def _parse_list(
         ('a', 'b')
 
     """
-    result = (part for part in re.split(r"\s+|\s*,\s*", text) if part)
+    result = (
+        part
+        for part in re.split(r"\s+|\s*,\s*", text, flags=re.ASCII)
+        if part
+    )
     return collection(result)
 
 
@@ -195,7 +201,11 @@ def _parse_semicolon_list(text: str, /) -> list[str]:
         []
 
     """
-    return [item for part in text.split(";") if (item := part.strip())]
+    return [
+        item
+        for part in text.split(";")
+        if (item := part.strip(XML_WHITESPACE))
+    ]
 
 
 class SemicolonSeparated(list[_T]):

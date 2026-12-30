@@ -9,6 +9,7 @@ import bs4
 import pydantic
 from typing_extensions import Final, Literal, TypeAlias, cast
 
+from svglab.constants import XML_WHITESPACE
 from svglab.elements.elements import Svg
 from svglab.elements.names import ELEMENT_NAME_TO_NORMALIZED
 from svglab.entities import (
@@ -178,14 +179,17 @@ def _convert_element(
             if cls is None:
                 return None
 
-            return None if not backend.strip(" \t\n\r") else cls(backend)
+            return (
+                None if not backend.strip(XML_WHITESPACE) else cls(backend)
+            )
         case bs4.Tag():
             element_class = _ELEMENT_NAME_TO_CLASS.get(
                 backend.name, UnknownElement
             )
 
             attrs = {"prefix": backend.prefix} | {
-                k: str(v).strip() for k, v in backend.attrs.items()
+                k: str(v).strip(XML_WHITESPACE)
+                for k, v in backend.attrs.items()
             }
 
             if element_class is UnknownElement:
