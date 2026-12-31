@@ -111,14 +111,20 @@ if TYPE_CHECKING:
     ]
 else:
     _ConvertedField = dataclasses.field
+
+    def _validate_as(input_type: object) -> pydantic.GetPydanticSchema:
+        # ValidateAs in Pydantic 2.12 also serializes as the input type.
+        # Use the stored type's native serializer to honor nested filters.
+        return pydantic.GetPydanticSchema(
+            lambda source, handler: {
+                **handler.generate_schema(input_type),
+                "serialization": handler(source),
+            }
+        )
+
     _PrecisionTable: TypeAlias = Annotated[
         tuple[PrecisionInterval, ...],
-        # Validate each item lazily and stop at the first invalid interval.
-        pydantic.ValidateAs(Iterable[PrecisionInterval], tuple),
-        # Pydantic 2.12 otherwise serializes using the input iterable type.
-        pydantic.PlainSerializer(
-            lambda v: v, return_type=tuple[PrecisionInterval, ...]
-        ),
+        _validate_as(_Collected[PrecisionInterval]),
     ]
 
 
@@ -212,13 +218,13 @@ if TYPE_CHECKING:
 else:
     _PrecisionField: TypeAlias = Annotated[
         FloatPrecisionSettings | None,
-        pydantic.ValidateAs(
-            _PrecisionInput,
+        _validate_as(_PrecisionInput),
+        pydantic.AfterValidator(
             lambda v: (
                 FloatPrecisionSettings(fallback=v)
                 if isinstance(v, int)
                 else v
-            ),
+            )
         ),
     ]
 

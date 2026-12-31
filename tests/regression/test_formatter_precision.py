@@ -1,3 +1,5 @@
+import json
+
 import pydantic
 import pytest
 from typing_extensions import assert_type
@@ -113,3 +115,40 @@ def test_precision_table_requires_iterable() -> None:
         adapter.validate_python({"precision_table": 1})
 
     assert exc.value.errors()[0]["type"] == "iterable_type"
+
+
+@pytest.mark.parametrize("nested", [False, True])
+def test_precision_table_filters(*, nested: bool) -> None:
+    settings = FloatPrecisionSettings(
+        precision_table=[
+            PrecisionInterval(0, 1, 2),
+            PrecisionInterval(1, 3, 4),
+        ]
+    )
+    value = (
+        Formatter(coordinate_precision=settings) if nested else settings
+    )
+    adapter = pydantic.TypeAdapter(type(value))
+    exclude = {"precision_table": {0}}
+    include = {"precision_table": {1: {"precision"}}}
+
+    data = adapter.dump_python(
+        value,
+        mode="json",
+        warnings="error",
+        exclude={"coordinate_precision": exclude} if nested else exclude,
+    )
+    result = data["coordinate_precision"] if nested else data
+    assert result["precision_table"] == [
+        {"start": 1, "end": 3, "precision": 4}
+    ]
+
+    raw = adapter.dump_json(
+        value,
+        warnings="error",
+        include={"coordinate_precision": include} if nested else include,
+    )
+    expected = {"precision_table": [{"precision": 4}]}
+    assert json.loads(raw) == (
+        {"coordinate_precision": expected} if nested else expected
+    )
