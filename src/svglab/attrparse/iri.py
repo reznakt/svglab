@@ -157,6 +157,9 @@ IriType: TypeAlias = Annotated[
     pydantic.BeforeValidator(
         lambda v: Iri.from_str(v) if isinstance(v, str) else v
     ),
+    pydantic.AfterValidator(
+        lambda v: v.to_iri() if isinstance(v, FuncIri) else v
+    ),
 ]
 FuncIriType: TypeAlias = Annotated[
     FuncIri,
