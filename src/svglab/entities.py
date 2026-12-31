@@ -74,7 +74,11 @@ from svglab.attrs.attrdefs import (
     YListOfCoordinatesAttr,
     YNumberAttr,
 )
-from svglab.attrs.attrgroups import CoreAttrs, PresentationAttrs
+from svglab.attrs.attrgroups import (
+    CoreAttrs,
+    PresentationAttrs,
+    XlinkAttrs,
+)
 from svglab.attrs.names import ATTR_NAME_TO_NORMALIZED, AttributeName
 from svglab.attrs.typedefs import TransformOrigin
 from svglab.constants import SVG_XMLNS
@@ -1619,13 +1623,39 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
                 msg = f"Unsupported transformation: {transformation}"
                 raise ValueError(msg)
 
-    def __reify_this(self, *, limit: int, ids: frozenset[str]) -> None:
+    def __use_targets(self) -> frozenset[str]:
+        # A <use> outside the subtree being reified can still clone it.
+        targets: set[str] = set()
+        for use in self.get_root().find_all("use"):
+            attrs = cast(XlinkAttrs, use)
+            href = attrs.href or attrs.xlink_href
+            if href is not None and href.is_local and href.fragment:
+                targets.add(href.fragment)
+
+        return frozenset(targets)
+
+    def __reify_this(
+        self,
+        *,
+        limit: int,
+        ids: frozenset[str],
+        use_targets: frozenset[str],
+    ) -> None:
         if limit < 0:
             raise ValueError("Limit must be a positive integer")
 
         self.decompose_transform_origin()
 
         if not self.main_transform:
+            return
+
+        # <use> clones its target without its ancestors. Pushing a parent
+        # transform onto the target would also move the clone. Protect
+        # every matching child, including those with a duplicate ID.
+        if use_targets and any(
+            child.id in use_targets
+            for child in self.find_all(recursive=False)
+        ):
             return
 
         decompose_matrices(transform=self.main_transform)
@@ -1678,6 +1708,7 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
                     recursive=False,
                     remove_transform_list_if_empty=False,
                     ids=ids,
+                    use_targets=use_targets,
                 )
 
             reified += 1
@@ -1742,6 +1773,8 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
         Reification stops at the first transformation that cannot be applied
         to the element, such as a non-uniform `Scale`. That transformation and
         everything preceding it are left in the `transform` attribute.
+        A parent transform also stays in place when a local `<use>`
+        references a child, so the clone keeps its original position.
 
         If all transformations are successfully applied, the `transform`
         attribute is removed from the element.
@@ -1800,11 +1833,13 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
             Length(value=20.0, unit=None)
 
         """
+        ids = self.__document_ids()
         self.__reify(
             limit=limit,
             recursive=recursive,
             remove_transform_list_if_empty=remove_transform_list_if_empty,
-            ids=self.__document_ids(),
+            ids=ids,
+            use_targets=self.__use_targets() if ids else frozenset(),
         )
 
     def __reify(
@@ -1814,11 +1849,12 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
         recursive: bool,
         remove_transform_list_if_empty: bool,
         ids: frozenset[str],
+        use_targets: frozenset[str],
     ) -> None:
         if not self.__can_reify(ids):
             return
 
-        self.__reify_this(limit=limit, ids=ids)
+        self.__reify_this(limit=limit, ids=ids, use_targets=use_targets)
 
         if remove_transform_list_if_empty and not self.main_transform:
             self.main_transform = None
@@ -1830,6 +1866,7 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
                     recursive=True,
                     remove_transform_list_if_empty=remove_transform_list_if_empty,
                     ids=ids,
+                    use_targets=use_targets,
                 )
 
     # endregion
