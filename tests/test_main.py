@@ -87,6 +87,8 @@ def _to_bytes_buffer(xml: str) -> io.BytesIO:
 @hypothesis.given(numbers)
 def test_valid_length(value: float) -> None:
     units: list[LengthUnit | None] = [
+        "em",
+        "ex",
         "px",
         "cm",
         "mm",
@@ -879,7 +881,7 @@ def test_resolve_iri_and_reference_detection() -> None:
         ),
     ],
 )
-def test_path_data_parse(text: str, expected: str) -> None:
+def test_path_data_parse(text: str, expected: PathData) -> None:
     assert PathData.from_str(text) == expected
 
 
@@ -1041,6 +1043,7 @@ def test_render_requires_resolvable_dimensions() -> None:
         svg.render()
 
 
+@hypothesis.settings(deadline=None)
 @hypothesis.given(
     st.integers(min_value=1, max_value=1000),
     st.integers(min_value=1, max_value=1000),

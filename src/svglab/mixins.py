@@ -18,7 +18,6 @@ from svglab.protocols import (
     SupportsNeg,
     SupportsRAdd,
     SupportsRMul,
-    SupportsRSub,
     SupportsRTrueDiv,
     SupportsSub,
     SupportsTrueDiv,
@@ -78,7 +77,12 @@ class SubWithNeg(
 
     @override
     def __sub__(self, other: _SupportsNegT_contra, /) -> Self:
-        return self + -other
+        try:
+            negated = -other
+        except TypeError:
+            return NotImplemented
+
+        return self + negated
 
 
 class RAddWithAdd(
@@ -91,16 +95,6 @@ class RAddWithAdd(
         return self + other
 
 
-class RSubWithSub(
-    SupportsRSub[_T_contra], SupportsSub[_T_contra], metaclass=abc.ABCMeta
-):
-    """Implement right subtraction using subtraction."""
-
-    @override
-    def __rsub__(self, other: _T_contra, /) -> Self:
-        return self - other
-
-
 class RMulWithMul(
     SupportsRMul[_T_contra], SupportsMul[_T_contra], metaclass=abc.ABCMeta
 ):
@@ -109,18 +103,6 @@ class RMulWithMul(
     @override
     def __rmul__(self, other: _T_contra, /) -> Self:
         return self * other
-
-
-class RTruedivWithTrueDiv(
-    SupportsRTrueDiv[_T_contra],
-    SupportsTrueDiv[_T_contra],
-    metaclass=abc.ABCMeta,
-):
-    """Implement right true division using true division."""
-
-    @override
-    def __rtruediv__(self, other: _T_contra, /) -> Self:
-        return self / other
 
 
 class NegWithMul(
@@ -142,7 +124,12 @@ class TrueDivWithMul(
 
     @override
     def __truediv__(self, other: _SupportsRTrueDivT_contra, /) -> Self:
-        return self * (1 / other)
+        try:
+            reciprocal = 1 / other
+        except TypeError:
+            return NotImplemented
+
+        return self * reciprocal
 
 
 class FloatMulDiv(

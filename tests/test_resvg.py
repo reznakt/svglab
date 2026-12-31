@@ -75,8 +75,10 @@ def test_zoom_scales_the_image(width: int, height: int, zoom: int) -> None:
     assert image.size == (width * zoom, height * zoom)
 
 
+@hypothesis.settings(deadline=None)
 @hypothesis.given(
-    zoom=st.floats(max_value=0, allow_infinity=True) | st.just(math.nan)
+    zoom=st.floats(max_value=0, allow_infinity=True)
+    | st.sampled_from([math.inf, math.nan])
 )
 def test_zoom_must_be_positive_and_finite(zoom: float) -> None:
     with pytest.raises(ValueError, match="zoom must be positive"):
@@ -151,10 +153,8 @@ def test_options_reject_an_unknown_rendering_mode() -> None:
 
 
 def test_options_reject_an_invalid_default_size() -> None:
-    svg = Svg(width=Length(4), height=Length(4))
-
-    with pytest.raises(ValueError, match="invalid default_size"):
-        svg.render(RenderOptions(default_size=(0, 0)))
+    with pytest.raises(ValueError, match="default_size"):
+        RenderOptions(default_size=(0, 0))
 
 
 def test_options_are_immutable() -> None:

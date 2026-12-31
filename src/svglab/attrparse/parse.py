@@ -50,7 +50,11 @@ def _get_grammar_path(grammar: LiteralString) -> pathlib.Path:
 
 
 @functools.cache
-def _get_parser(*, grammar: LiteralString) -> lark.Lark:
+def _get_parser(
+    *,
+    grammar: LiteralString,
+    transformer: type[lark.Transformer[lark.Token, _ReturnT]],
+) -> lark.Lark:
     return lark.Lark.open(
         grammar_filename=str(_get_grammar_path(grammar)),
         rel_to=None,
@@ -59,6 +63,7 @@ def _get_parser(*, grammar: LiteralString) -> lark.Lark:
         ordered_sets=False,
         parser="lalr",
         propagate_positions=False,
+        transformer=transformer(),
     )
 
 
@@ -84,12 +89,11 @@ def parse(
         ValueError: If a parsing error occurs.
 
     """
-    parser = _get_parser(grammar=grammar)
+    parser = _get_parser(grammar=grammar, transformer=type(transformer))
 
     try:
-        tree = parser.parse(text)
-        return transformer.transform(tree)
-    except lark.LarkError as e:
+        return cast(_ReturnT, parser.parse(text))
+    except (lark.LarkError, ValueError) as e:
         msg = f"Failed to parse text with grammar {grammar!r}. Reason: \n\n{e}"
         raise ValueError(msg) from e
 
@@ -159,32 +163,6 @@ def inline_args(cls: type[_TransformerT]) -> type[_TransformerT]:
     return cast(type[_TransformerT], lark.v_args(inline=True)(cls))
 
 
-def visit_tokens(cls: type[_TransformerT]) -> type[_TransformerT]:
-    """A decorator to make a Lark transformer visit tokens.
-
-    This decorator modifies the `__init__` method of the transformer class
-    to set the `visit_tokens` attribute to `True`.
-
-    Args:
-        cls: The transformer class to decorate.
-
-    Returns:
-        The decorated transformer class.
-
-    """  # ruff: ignore[D401]
-    original_init = cls.__init__
-
-    @functools.wraps(original_init)
-    def new_init(
-        self: _TransformerT, *args: object, **kwargs: object
-    ) -> None:
-        del args, kwargs
-        original_init(self, visit_tokens=True)
-
-    cls.__init__ = new_init
-    return cls
-
-
 class FiniteFloat(float):
     """A `float` subclass that ensures the value is finite."""
 
@@ -194,7 +172,7 @@ class FiniteFloat(float):
 
         if not math.isfinite(float_value):
             msg = (
-                f"Value must be finite ({value=!r}). Allowed value range is "
+                f"Value must be finite ({value}). Allowed value range is "
                 f"{(-sys.float_info.max, sys.float_info.max)}."
             )
             raise ValueError(msg)

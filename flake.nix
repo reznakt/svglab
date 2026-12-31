@@ -17,8 +17,8 @@
         inherit (pkgs) lib;
 
         systemLibs = with pkgs; [
-          cairo # pycairo
-          freetype # matplotlib
+          cairo # cairocffi
+          freetype # Pillow
           libffi # cffi
           libjpeg_turbo # Pillow
           libpng # Pillow

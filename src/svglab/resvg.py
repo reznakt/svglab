@@ -5,7 +5,7 @@ from collections.abc import Sequence
 
 import PIL.Image
 import pydantic
-from typing_extensions import Final, final
+from typing_extensions import Annotated, Final, TypeAlias, TypeVar, final
 
 from svglab._resvg import PanicError, RenderError
 from svglab._resvg import render as _render
@@ -18,6 +18,15 @@ from svglab.attrs.typedefs import (
 )
 from svglab.errors import SvgRenderError
 from svglab.models import DATACLASS_CONFIG, dataclass
+
+
+_T = TypeVar("_T")
+
+_FrozenSequence: TypeAlias = Annotated[
+    Sequence[_T], pydantic.AfterValidator(tuple)
+]
+
+_PositiveNumber: TypeAlias = Annotated[Number, pydantic.Field(gt=0)]
 
 
 @final
@@ -35,7 +44,7 @@ class RenderOptions:
     the renderer's own default is used.
     """
 
-    default_size: tuple[Number, Number] = (100.0, 100.0)
+    default_size: tuple[_PositiveNumber, _PositiveNumber] = (100.0, 100.0)
     """
     The viewport, in pixels, to assume when the document has no `viewBox` and
     a relative `width` or `height`. `Svg.render` resolves the size of the
@@ -43,7 +52,7 @@ class RenderOptions:
     `svglab.resvg.render` directly.
     """
 
-    dpi: Number = 96.0
+    dpi: Number = pydantic.Field(default=96.0, gt=0)
     """
     The resolution, in dots per inch, used to convert physical units such as
     `cm` and `pt` into pixels.
@@ -55,31 +64,33 @@ class RenderOptions:
     the renderer's own default is used.
     """
 
-    font_dirs: Sequence[pathlib.Path] = ()
+    font_dirs: _FrozenSequence[pathlib.Path] = ()
     """
-    Directories to load extra fonts from, recursively. Files that are not
-    fonts are skipped.
+    Directories to load extra fonts from, recursively. Only files with a
+    `.ttf`, `.ttc`, `.otf` or `.otc` extension are loaded, and those that
+    are not valid fonts are skipped.
     """
 
     font_family: str | None = None
     """
-    The font family to use where the document specifies none. If `None`, the
-    family the system resolves `serif` to is used.
+    The font family to use where the document specifies none. It is taken
+    as a family name, so a generic family such as `sans-serif` is not
+    recognized. If `None`, the family that `serif` resolves to is used.
     """
 
-    font_files: Sequence[pathlib.Path] = ()
+    font_files: _FrozenSequence[pathlib.Path] = ()
     """Extra font files to load."""
 
-    font_size: Number = 12.0
+    font_size: Number = pydantic.Field(default=12.0, gt=0)
     """The font size, in pixels, to use where the document specifies none."""
 
     image_rendering: ImageRendering = "optimizeQuality"
     """The image rendering method to use where the document specifies none."""
 
-    languages: Sequence[str] = ("en",)
+    languages: _FrozenSequence[str] = ("en",)
     """
-    The languages used to resolve the `systemLanguage` attribute, in order of
-    preference, as language tags such as `en` or `en-US`.
+    The languages used to resolve the `systemLanguage` attribute, as language
+    tags such as `en` or `en-US`.
     """
 
     monospace_family: str | None = None
@@ -119,7 +130,9 @@ class RenderOptions:
     """
     A CSS stylesheet injected into the document. Its rules override the
     document's own presentation attributes, which makes it a way to restyle a
-    document for a single render without editing the tree.
+    document for a single render without editing the tree. Unless marked
+    `!important`, its rules lose to `style` attributes and to equally or more
+    specific rules of the document.
     """
 
     text_rendering: TextRendering = "optimizeLegibility"
@@ -178,7 +191,8 @@ def render(
 
     Raises:
         ValueError: If an argument is not a valid value for its parameter.
-        OSError: If a font file named by `font_files` cannot be read.
+        OSError: If a font file or directory named by `font_files` or
+            `font_dirs` cannot be read.
         MemoryError: If the image does not fit in memory.
         RuntimeError: If the renderer panics, which is a bug in it.
         SvgRenderError: If the document cannot be rasterized, for example

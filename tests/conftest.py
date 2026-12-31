@@ -64,14 +64,14 @@ def assert_svg_visually_equal(
     indicate an error in the test.
 
     Args:
-    original: The original SVG.
-    new: The new SVG.
-    tolerance: The maximum MSE for the SVGs to be considered
-        visually equal.
+        original: The original SVG.
+        new: The new SVG.
+        tolerance: The maximum MSE for the SVGs to be considered
+            visually equal.
 
     Raises:
-    AssertionError: If the SVGs are not visually equal or the original SVG
-    is empty.
+        AssertionError: If the SVGs are not visually equal or the original
+            SVG is empty.
 
     """
     original_img = original.render()

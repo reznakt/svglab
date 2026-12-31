@@ -1,4 +1,4 @@
-"""Definition of the SVG `<points>` type.
+"""Definition of the SVG `<list-of-points>` type.
 
 Use `Points` to represent points in SVG. Use `PointsType` in Pydantic fields.
 """

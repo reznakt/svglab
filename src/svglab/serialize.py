@@ -4,6 +4,7 @@ This module provides mechanisms to serialize various Python objects into
 SVG-friendly strings.
 
 The main components of this module are:
+
 - `Formatter`: A dataclass for configuring the serialization settings.
 - `serialize()`: A function that serializes a single value or multiple
   values into SVG-friendly strings.
@@ -15,6 +16,7 @@ from __future__ import annotations
 
 import contextvars
 import dataclasses
+import decimal
 import functools
 import math
 from collections.abc import Iterable, Mapping, Sequence
@@ -103,8 +105,8 @@ class FloatPrecisionSettings:
     This class is used to define the precision settings for floating-point
     numbers in SVG serialization.
 
-    If you don't need to define a precision table, you can just use the
-    more convenient `float_precision()` function.
+    If you don't need to define a precision table, you can just pass the
+    precision to the formatter, for example `Formatter(general_precision=3)`.
     """
 
     precision_table: _Collected[PrecisionInterval] = ()
@@ -122,7 +124,8 @@ class FloatPrecisionSettings:
     This means that numbers in the interval [0, 1) will be serialized with
     a precision of 2 digits, numbers in the interval [1, 10) will be
     serialized with a precision of 3 digits. All other numbers will be
-    serialized with the fallback precision.
+    serialized with the fallback precision. Numbers are matched by their
+    absolute value, so `-0.5` falls in the interval [0, 1) as well.
 
     The precision table may be given as any iterable; it is stored as a tuple
     so that the settings can be reused and pickled. The order of the intervals
@@ -196,7 +199,7 @@ class Formatter:
     This class, together with `set_formatter()` and `get_current_formatter()`,
     can be used to customize the serialization of SVG elements.
 
-    The formatter can also be used with a context manager to temporarily
+    The formatter can also be used as a context manager to temporarily
     change the serialization settings.
     """
 
@@ -204,6 +207,7 @@ class Formatter:
     """
     The color serialization mode (`hsl`, `rgb`, ...) to use when serializing
     colors:
+
     - `named`: Serialize colors using their named representation,
                 if possible. Falls back to `hex-short`.
     - `hex-short`: Serialize colors using the short hex format
@@ -229,6 +233,7 @@ class Formatter:
     alpha_channel: AlphaChannelMode = "float"
     """
     The mode to use when serializing the alpha channel of colors:
+
     - `percentage`: Serialize the alpha channel as a percentage
                 (for example, `rgba(255, 255, 255, 50%)`).
     - `float`: Serialize the alpha channel as a float
@@ -245,7 +250,7 @@ class Formatter:
     small_number_scientific_threshold: float | None = pydantic.Field(
         default=1e-6, gt=0, le=0.1
     )
-    """The magnitude threshold below which numbers are serialized using
+    """The magnitude threshold at or below which numbers are serialized using
     scientific notation. For example, `1e-06` instead of `0.000001`. If
     `None`, scientific notation is not used for small numbers. Must be between
     0 (exclusive) and 0.1 (inclusive). Scientific notation is never used for 0.
@@ -255,7 +260,7 @@ class Formatter:
         default=int(1e6), gt=0
     )
     """
-    The magnitude threshold above which numbers are serialized using
+    The magnitude threshold at or above which numbers are serialized using
     scientific notation. For example, `1e+06` instead of `1000000`. If
     `None`, scientific notation is not used for large numbers. Must be greater
     than 0. Values of attributes that only accept integers are never written
@@ -279,31 +284,32 @@ class Formatter:
 
     coordinate_precision: _FloatPrecisionSettingsType = None
     """
-    Settings to use when serializing coordinates. See `general_precision` for
-    more details.
+    Settings to use when serializing coordinates. If `None`,
+    `general_precision` is used. See `general_precision` for more details.
     """
 
     opacity_precision: _FloatPrecisionSettingsType = None
     """
-    Settings to use when serializing opacity values. See `general_precision`
-    for more details.
+    Settings to use when serializing opacity values. If `None`,
+    `general_precision` is used. See `general_precision` for more details.
     """
 
     angle_precision: _FloatPrecisionSettingsType = None
     """
-    Settings to use when serializing angles. See `general_precision` for more
-    details.
+    Settings to use when serializing angles. If `None`, `general_precision`
+    is used. See `general_precision` for more details.
     """
 
     scale_precision: _FloatPrecisionSettingsType = None
     """
-    Settings to use when serializing scale values. See `general_precision` for
-    more details.
+    Settings to use when serializing scale values. If `None`,
+    `general_precision` is used. See `general_precision` for more details.
     """
 
     path_data_coordinates: Literal["relative", "absolute"] = "absolute"
     """
     The coordinate mode to use when serializing path data coordinates:
+
     - `relative`: Serialize coordinates as relative values (e.g. use relative
                 commands, for example, `l 10 10`).
     - `absolute`: Serialize coordinates as absolute values (e.g., use
@@ -313,6 +319,7 @@ class Formatter:
     path_data_commands: Literal["explicit", "implicit"] = "implicit"
     """
     The command mode to use when serializing path data:
+
     - `implicit`: Serialize path data using implicit commands, if possible. For
                 example, `M 0 0 10 10` instead of `M 0 0 L 10 10`.
     - `explicit`: Always list the commands explicitly.
@@ -321,6 +328,7 @@ class Formatter:
     path_data_shorthand_line_commands: _PathDataShorthandMode = "always"
     """
     Whether to use shorthand commands for line segments in path data:
+
     - `always`: Always use shorthand commands (e.g., `H` instead of `L`).
     - `never`: Never use shorthand commands.
     - `original`: Use the original commands.
@@ -329,6 +337,7 @@ class Formatter:
     path_data_shorthand_curve_commands: _PathDataShorthandMode = "always"
     """
     Whether to use shorthand commands for curve segments in path data:
+
     - `always`: Always use shorthand commands (e.g., `S` instead of `C`).
     - `never`: Never use shorthand commands.
     - `original`: Use the original commands.
@@ -361,7 +370,8 @@ class Formatter:
     spaces_around_attrs: bool = False
     """
     Whether to add spaces around attribute values. For example,
-    `fill=" red "` instead of `fill="red"`.
+    `fill=" red "` instead of `fill="red"`. The values of `id`, `xml:*`
+    attributes and namespace declarations are never padded.
     """
 
     spaces_around_function_args: bool = False
@@ -374,6 +384,7 @@ class Formatter:
     """
     Whether to add, remove, or keep the `xmlns` attribute in the resulting SVG
     document:
+
     - `always`: Always add the `xmlns` attribute.
     - `never`: Always remove the `xmlns` attribute.
     - `original`: Serialize the `xmlns` attribute as-is.
@@ -410,9 +421,9 @@ class Formatter:
     ) -> int:
         """Get the number of decimal places to use for a given number.
 
-        The value is determined by the relevant settings in the formatter (
-        `general_precision`, `coordinate_precision`, etc.), the precision group
-        and the value itself.
+        The value is determined by the relevant settings in the formatter
+        (`general_precision`, `coordinate_precision`, etc.), the precision
+        group and the value itself.
 
         Args:
             value: The number to get the precision for.
@@ -515,7 +526,11 @@ def get_current_formatter() -> Formatter:
 
 
 def set_formatter(formatter: Formatter, /) -> None:
-    """Set the formatter for the current thread or asyncio task."""
+    """Set the formatter for the current thread or asyncio task.
+
+    Inside a formatter's `with` block, only that block's formatter is
+    replaced, so the change is undone when the block exits.
+    """
     _formatters.set((*_formatters.get()[:-1], formatter))
 
 
@@ -558,8 +573,6 @@ def _serialize_number(
     """
     formatter = get_current_formatter()
 
-    # make sure the number is always a float and not an int, so that str()
-    # always includes the decimal point
     number = float(number)
     number = round(
         number,
@@ -579,30 +592,22 @@ def _serialize_number(
         )
     )
 
-    exponent = 0
-    # remember the sign before the always-positive mantissa replaces `number`
-    sign = "-" if number < 0 else ""
+    # repr() gives the shortest digits that read back as the same float
+    value = decimal.Decimal(repr(number))
+    exponent = value.adjusted() if use_scientific else 0
+    mantissa = decimal.Decimal(repr(float(value.scaleb(-exponent))))
 
-    # the mantissa gets formatted just like a regular number, at the end we add
-    # the sign and the exponent
-    if use_scientific:
-        exponent = math.floor(math.log10(abs_value))
-        number = abs_value / 10**exponent
+    # `f` never switches to scientific notation, `z` drops the sign of -0
+    result = format(mantissa.normalize(), "zf")
 
-    # `z` is `str()` except that it drops the sign of a negative zero
-    result = format(number, "z")
-
-    if not formatter.show_decimal_part_if_int:
-        result = result.removesuffix(".0")
+    if formatter.show_decimal_part_if_int and "." not in result:
+        result += ".0"
 
     if formatter.strip_leading_zero and result.startswith(("0.", "-0.")):
-        no_sign = result.removeprefix("-")
-        result = sign + no_sign[1:]
+        result = result.replace("0.", ".", 1)
 
     if use_scientific:
-        exponent_sign = "-" if exponent < 0 else "+"
-        exponent_str = str(abs(exponent)).zfill(2)
-        result = f"{sign}{result}e{exponent_sign}{exponent_str}"
+        result += f"e{exponent:+03d}"
 
     return result
 
@@ -690,10 +695,14 @@ def _serialize(
                 else formatter.list_separator
             )
             result = separator.join(
-                _serialize(
-                    v, bool_mode=bool_mode, precision_group=precision_group
-                )
-                for v in items
+                [
+                    _serialize(
+                        v,
+                        bool_mode=bool_mode,
+                        precision_group=precision_group,
+                    )
+                    for v in items
+                ]
             )
         case _:
             msg = f"Values of type {type(value)} are not serializable"
@@ -729,14 +738,14 @@ def serialize(
     precision_group: _PrecisionGroup = "general",
 ) -> str | tuple[str, ...]:
     """Return an SVG-friendly string representation of the given value(s)."""
-    results = tuple(
+    results = [
         _serialize(
             value, bool_mode=bool_mode, precision_group=precision_group
         )
         for value in values
-    )
+    ]
 
-    return results[0] if len(results) == 1 else results
+    return results[0] if len(results) == 1 else tuple(results)
 
 
 def _get_attr_precision_group(
@@ -771,7 +780,9 @@ def serialize_attr(name: str, value: object) -> str:
     )
     formatter = get_current_formatter()
 
-    if formatter.spaces_around_attrs:
+    if formatter.spaces_around_attrs and not (
+        name in {"id", "xmlns"} or name.startswith(("xml:", "xmlns:"))
+    ):
         result = f" {result} "
 
     return result

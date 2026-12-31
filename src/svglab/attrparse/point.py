@@ -3,26 +3,14 @@
 This module defines the `Point` class, which represents a point in 2D space.
 
 The `Point` class is used to define the `<list-of-points>` type in SVG.
-
-Use the `Point` class to represent points in SVG. Use `PointType` in Pydantic
-fields.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterator
 
-import lark
-from typing_extensions import (
-    Annotated,
-    Self,
-    SupportsComplex,
-    TypeAlias,
-    final,
-    override,
-)
+from typing_extensions import Self, SupportsComplex, final, override
 
-from svglab.attrparse.parse import FiniteFloat, get_validator, inline_args
 from svglab.attrparse.transform import (
     PointAddSubWithTranslateRMatmul,
     TransformFunction,
@@ -56,16 +44,19 @@ class _Point(
 
     @classmethod
     def from_complex(cls, value: complex, /) -> Self:
+        """Create a point from a complex number."""
         return cls(value.real, value.imag)
 
     @classmethod
     def zero(cls) -> Self:
+        """Return the point at the origin."""
         return cls(0, 0)
 
     def line_reflect(self, center: Self) -> Self:
-        """Reflect this point across a line defined by a center point.
+        """Reflect this point through a center point.
 
         Given a center point, this method returns a new point such that:
+
         - this point, the center point, and the new point are collinear, and
         - the distance between this point and the center point is equal to the
           distance between the center point and the new point.
@@ -95,7 +86,12 @@ class _Point(
 
     @override
     def __rmatmul__(self, other: TransformFunction) -> Self:
-        a, b, c, d, e, f = other.to_matrix().to_tuple()
+        try:
+            matrix = other.to_matrix()
+        except AttributeError:
+            return NotImplemented
+
+        a, b, c, d, e, f = matrix.to_tuple()
 
         x = a * self.x + c * self.y + e
         y = b * self.x + d * self.y + f
@@ -161,14 +157,3 @@ class Point(_Point):
         self, x: SupportsFloatOrIndex, y: SupportsFloatOrIndex, /
     ) -> None:
         super().__init__(float(x), float(y))
-
-
-@inline_args
-class _Transformer(lark.Transformer[lark.Token, Point]):
-    number = FiniteFloat
-    point = Point
-
-
-PointType: TypeAlias = Annotated[
-    Point, get_validator(grammar="point.lark", transformer=_Transformer())
-]
