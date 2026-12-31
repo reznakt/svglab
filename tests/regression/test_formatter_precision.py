@@ -84,3 +84,32 @@ def test_precision_validation() -> None:
                 PrecisionInterval(1, 3, 4),
             ]
         )
+
+
+def test_precision_table_strict_json_round_trip() -> None:
+    adapter = pydantic.TypeAdapter(FloatPrecisionSettings)
+    for table in ([], [PrecisionInterval(0, 1, 2)]):
+        settings = FloatPrecisionSettings(precision_table=table)
+        data = adapter.dump_json(settings, warnings="error")
+        assert adapter.validate_json(data, strict=True) == settings
+
+
+def test_precision_table_stops_at_first_error() -> None:
+    interval = PrecisionInterval(0, 1, 2)
+    table = (item for item in (None, interval))
+    adapter = pydantic.TypeAdapter(FloatPrecisionSettings)
+    with pytest.raises(pydantic.ValidationError) as exc:
+        adapter.validate_python({"precision_table": table})
+
+    assert next(table, None) is interval
+    (error,) = exc.value.errors()
+    assert error["type"] == "dataclass_type"
+    assert error["loc"] == ("precision_table", 0)
+
+
+def test_precision_table_requires_iterable() -> None:
+    adapter = pydantic.TypeAdapter(FloatPrecisionSettings)
+    with pytest.raises(pydantic.ValidationError) as exc:
+        adapter.validate_python({"precision_table": 1})
+
+    assert exc.value.errors()[0]["type"] == "iterable_type"

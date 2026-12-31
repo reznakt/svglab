@@ -113,9 +113,11 @@ else:
     _ConvertedField = dataclasses.field
     _PrecisionTable: TypeAlias = Annotated[
         tuple[PrecisionInterval, ...],
-        # Tuple validation alone rejects some iterables, including mappings.
-        pydantic.BeforeValidator(
-            lambda v: iter(v) if isinstance(v, Iterable) else v
+        # Validate each item lazily and stop at the first invalid interval.
+        pydantic.ValidateAs(Iterable[PrecisionInterval], tuple),
+        # Pydantic 2.12 otherwise serializes using the input iterable type.
+        pydantic.PlainSerializer(
+            lambda v: v, return_type=tuple[PrecisionInterval, ...]
         ),
     ]
 
