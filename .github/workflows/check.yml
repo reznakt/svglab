@@ -74,7 +74,7 @@ jobs:
         run: uv pip install --python .venv --reinstall --resolution ${{ matrix.resolution }} -e .
 
       - name: Run tests
-        run: just test --cov-branch --cov-report=xml --junitxml=junit.xml
+        run: just test --cov-report=xml --junitxml=junit.xml
         env:
           UV_NO_SYNC: "1" # keep the dependency resolution applied above
 
