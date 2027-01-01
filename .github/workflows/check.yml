@@ -91,6 +91,39 @@ jobs:
           report_type: test_results
           token: ${{ secrets.CODECOV_TOKEN }}
 
+  rust-test:
+    name: rust-test (${{ matrix.os }}, ${{ matrix.profile }})
+
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        profile: [release, dist] # source builds use release, wheels use dist
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Cache the Rust build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src/svglab-resvg
+          key: ${{ matrix.profile }}
+
+      - name: Run Rust tests
+        run: cargo test --manifest-path src/svglab-resvg/Cargo.toml --profile ${{ matrix.profile }}
+        env:
+          LD_LIBRARY_PATH: ${{ env.pythonLocation }}/lib # the test binary links libpython
+
   check:
     runs-on: ubuntu-latest
 
