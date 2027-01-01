@@ -6,7 +6,9 @@ from svglab import Length, Rect, parse_svg
 def test_set_viewbox_same_viewbox_is_noop() -> None:
     svg = parse_svg("""
         <svg viewBox="0 0 200 200">
-            <rect x="10" y="20" width="30" height="40"/>
+            <g transform="translate(5, 5)">
+                <rect x="10" y="20" width="30" height="40"/>
+            </g>
         </svg>
     """)
     original = copy.deepcopy(svg)

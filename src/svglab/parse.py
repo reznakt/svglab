@@ -9,6 +9,7 @@ import bs4
 import pydantic
 from typing_extensions import Final, Literal, TypeAlias, cast
 
+from svglab.constants import XML_WHITESPACE
 from svglab.elements.elements import Svg
 from svglab.elements.names import ELEMENT_NAME_TO_NORMALIZED
 from svglab.entities import (
@@ -157,7 +158,7 @@ def _convert_element(
     invalid_attrs: _InvalidAttrs,
     dropped: list[_DroppedAttr],
 ) -> Entity | None:
-    """Convert a BeautifulSoup element to an `Element` instance.
+    """Convert a BeautifulSoup element to an `Entity` instance.
 
     Args:
         backend: A BeautifulSoup element to convert.
@@ -165,10 +166,13 @@ def _convert_element(
         dropped: A list to which every dropped attribute is appended.
 
     Returns:
-        An `Element` instance representing the given BeautifulSoup element.
+        An `Entity` instance representing the given BeautifulSoup element,
+        or `None` if it has no counterpart (such as whitespace-only text or
+        a processing instruction).
 
     Raises:
-        TypeError: If the given element cannot be converted.
+        pydantic.ValidationError: If an attribute cannot be parsed and
+            `invalid_attrs` is 'raise'.
 
     """
     match backend:
@@ -178,14 +182,17 @@ def _convert_element(
             if cls is None:
                 return None
 
-            return None if not backend.strip(" \t\n\r") else cls(backend)
+            return (
+                None if not backend.strip(XML_WHITESPACE) else cls(backend)
+            )
         case bs4.Tag():
             element_class = _ELEMENT_NAME_TO_CLASS.get(
                 backend.name, UnknownElement
             )
 
-            attrs = {"prefix": backend.prefix} | {
-                k: str(v).strip() for k, v in backend.attrs.items()
+            attrs = {"prefix": backend.prefix or None} | {
+                k: str(v).strip(XML_WHITESPACE)
+                for k, v in backend.attrs.items()
             }
 
             if element_class is UnknownElement:
@@ -211,7 +218,7 @@ def _convert_element(
             return None
 
 
-def _get_markup_head(markup: _Markup, limit: int = 30) -> str:
+def _get_markup_head(markup: str | bytes, limit: int = 30) -> str:
     match markup:
         case str():
             return (
@@ -221,11 +228,6 @@ def _get_markup_head(markup: _Markup, limit: int = 30) -> str:
             return _get_markup_head(
                 markup.decode(errors="replace"), limit=limit
             )
-        case SupportsRead():
-            return _get_markup_head(markup.read(limit + 1), limit=limit)
-        case pathlib.Path():
-            with markup.open() as file:
-                return _get_markup_head(file, limit=limit)
 
 
 def parse_svg(
@@ -244,6 +246,7 @@ def parse_svg(
 
     Args:
         markup: Representation of the SVG document to parse. Can be a
+
             - `str` - SVG markup as a string.
             - `bytes` - SVG markup as bytes.
             - `SupportsRead[str]` - A file-like object that returns strings.
@@ -256,6 +259,7 @@ def parse_svg(
 
         invalid_attrs: What to do with an attribute whose value cannot be
             parsed. Defaults to 'raise'.
+
             - 'raise' - Raise a `ValueError`.
             - 'warn' - Drop the attribute and emit a
               `SvgInvalidAttributeWarning` for it.
@@ -276,6 +280,7 @@ def parse_svg(
         ImportError: If `parser` is 'html5lib' and the `html5lib` extra
             is not installed
         bs4.FeatureNotFound: If any other parser is not available
+        OSError: If the file cannot be read
 
     Examples:
         >>> parse_svg("<svg><rect/></svg>")

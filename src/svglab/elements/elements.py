@@ -51,6 +51,7 @@ from svglab.attrs.attrdefs import (
     DxNumberAttr,
     DyListOfLengthsAttr,
     DyNumberAttr,
+    EdgeModeAttr,
     ElevationAttr,
     ExternalResourcesRequiredAttr,
     FilterResAttr,
@@ -94,6 +95,7 @@ from svglab.attrs.attrdefs import (
     MediaAttr,
     MethodAttr,
     ModeAttr,
+    NameAnythingAttr,
     NameNameAttr,
     NumOctavesAttr,
     OffsetNumberPercentageAttr,
@@ -379,6 +381,7 @@ class Animate(
     AnimationValueAttrs,
     ConditionalProcessingAttrs,
     XlinkAttrs,
+    ExternalResourcesRequiredAttr,
     AnimationElement,
     Element,
 ):
@@ -548,7 +551,6 @@ class FeBlend(
 class FeColorMatrix(
     ClassAttr,
     InAttr,
-    In2Attr,
     StyleAttr,
     TypeFeColorMatrixAttr,
     ValuesListOfNumbersAttr,
@@ -587,6 +589,7 @@ class FeConvolveMatrix(
     BiasAttr,
     ClassAttr,
     DivisorAttr,
+    EdgeModeAttr,
     InAttr,
     KernelMatrixAttr,
     KernelUnitLengthAttr,
@@ -857,7 +860,7 @@ class FontFaceFormat(StringAttr, Element):
 
 
 @final
-class FontFaceName(StringAttr, Element):
+class FontFaceName(NameAnythingAttr, Element):
     pass
 
 
@@ -1023,6 +1026,7 @@ class Marker(
 
 @final
 class Mask(
+    ConditionalProcessingAttrs,
     ClassAttr,
     ExternalResourcesRequiredAttr,
     HeightAttr,
@@ -1063,6 +1067,7 @@ class Mpath(XlinkAttrs, ExternalResourcesRequiredAttr, Element):
 
 @final
 class Pattern(
+    ConditionalProcessingAttrs,
     XlinkAttrs,
     ClassAttr,
     ExternalResourcesRequiredAttr,
@@ -1241,6 +1246,7 @@ class Script(
 @final
 class Set(
     AnimationAttributeTargetAttrs,
+    ConditionalProcessingAttrs,
     XlinkAttrs,
     ExternalResourcesRequiredAttr,
     ToAttr,
@@ -1329,11 +1335,17 @@ class Svg(
                 or a file-like object.
             pretty: Whether to produce pretty-printed XML.
             trailing_newline: Whether to add a trailing newline to the file.
-            formatter: The formatter to use for serialization.
+            formatter: The formatter to use for serialization. If `None`,
+                the current formatter is used.
+
+        Raises:
+            TypeError: If `path_or_file` is neither a path nor a file-like
+                object.
+            OSError: If the file cannot be written.
 
         Examples:
             >>> import sys
-            >>> from svglab import Rect, Svg
+            >>> from svglab import Formatter, Rect, Svg
             >>> svg = Svg(id="foo").add_child(Rect())
             >>> formatter = Formatter(indent=4)
             >>> svg.save(
@@ -1358,6 +1370,9 @@ class Svg(
                     )
                 case SupportsWrite() as file:
                     pass
+                case _:
+                    msg = f"Unsupported type: {type(path_or_file)}"
+                    raise TypeError(msg)
 
             file.write(output)
 
@@ -1374,8 +1389,8 @@ class Svg(
         remains unchanged.
 
         If the `viewBox` is not set, the method uses the `width` and `height`
-        attributes to calculate the initial viewBox. If the `width`
-        and `height` attributes are not set, the method raises an exception.
+        attributes to calculate the initial viewBox. If either of them is not
+        set, the method raises an exception.
 
         The new `viewBox` must have the same aspect ratio as the old `viewBox`.
         If the aspect ratios differ, the method raises an exception.
@@ -1391,9 +1406,9 @@ class Svg(
             viewbox: A tuple of four numbers representing the new viewBox.
 
         Raises:
-            ValueError: If `viewBox` is not set and `width` and `height` are
-                not set or if the aspect ratios of the old and new viewBox
-                differ.
+            ValueError: If `viewBox` is not set and `width` or `height` is
+                missing, if the width or height of the old or new viewBox is
+                not positive, or if their aspect ratios differ.
             SvgUnitConversionError: If an attribute is not convertible to user
                 units.
 
@@ -1407,6 +1422,14 @@ class Svg(
         else:
             old_viewbox = self.viewBox
 
+        old_min_x, old_min_y, old_width, old_height = old_viewbox
+        min_x, min_y, width, height = viewbox
+
+        if min(old_width, old_height, width, height) <= 0:
+            raise ValueError(
+                "Width and height of old and new viewBox must be positive"
+            )
+
         if all(
             itertools.starmap(
                 is_close, zip(old_viewbox, viewbox, strict=True)
@@ -1414,9 +1437,6 @@ class Svg(
         ):
             self.viewBox = viewbox
             return
-
-        old_min_x, old_min_y, old_width, old_height = old_viewbox
-        min_x, min_y, width, height = viewbox
 
         sx = width / old_width
         sy = height / old_height
@@ -1469,7 +1489,8 @@ class Svg(
 
         Args:
             options: The renderer options, such as the default font and the
-                resolution.
+                resolution. If `None`, the defaults of `RenderOptions` are
+                used.
             background: The background color of the rendered image. If `None`,
                 the background is transparent.
             height: The height of the rendered image, in pixels. If `None`, the
@@ -1477,7 +1498,8 @@ class Svg(
             width: The width of the rendered image, in pixels. If `None`, the
                 width attribute of the SVG element is used.
             zoom: The zoom level to use when rendering the image. A zoom level
-                of 1 means no zoom, 2 means 200%, and so on.
+                of 1 means no zoom, 2 means 200%, and so on. The zoom also
+                multiplies the size given by `width` and `height`.
 
         Returns:
             The rendered image.
@@ -1486,13 +1508,14 @@ class Svg(
             ValueError: If the image dimensions cannot be determined, are not
                 positive, or if an argument is not a valid value for its
                 parameter.
-            OSError: If a font file named by `options` cannot be read.
+            OSError: If a font file or directory named by `options` cannot be
+                read.
             MemoryError: If the image does not fit in memory.
             RuntimeError: If the renderer panics, which is a bug in it.
             SvgRenderError: If the document cannot be rasterized.
 
         Examples:
-            >>> from svglab import Color, Svg, Length, resvg
+            >>> from svglab import Color, Length, RenderOptions, Svg
             >>> svg = Svg(width=Length(20), height=Length(10))
             >>> svg.render().size
             (20, 10)
@@ -1524,7 +1547,15 @@ class Svg(
         self.render().show()
 
     def to_data_uri(self) -> str:
-        """Convert the SVG document fragment to a base64-encoded data URI."""
+        """Convert the SVG document fragment to a base64-encoded data URI.
+
+        The document is serialized with `MINIMAL_FORMATTER`, whatever the
+        current formatter is.
+
+        Returns:
+            The data URI of the document.
+
+        """
         xml = self.to_xml(formatter=MINIMAL_FORMATTER)
         b64 = base64.b64encode(xml.encode()).decode()
 

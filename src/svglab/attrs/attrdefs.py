@@ -396,7 +396,7 @@ class FloodOpacityAttr(_Attr):
 
 
 class FontFamilyAttr(_Attr):
-    font_family: Attr[List[FamilyName | GenericFamily] | Inherit] = None
+    font_family: Attr[Inherit | List[FamilyName | GenericFamily]] = None
 
 
 class FontSizeAttr(_Attr):
@@ -719,8 +719,13 @@ class OffsetNumberAttr(_Attr):
     offset: Attr[Number] = None
 
 
+_NumberOrPercentage: TypeAlias = Annotated[
+    Number | Percentage, pydantic.Field(union_mode="left_to_right")
+]
+
+
 class OffsetNumberPercentageAttr(_Attr):
-    offset: Attr[Number | Percentage] = None
+    offset: Attr[_NumberOrPercentage] = None
 
 
 class OnAbortAttr(_Attr):
@@ -814,7 +819,7 @@ class OperatorFeMorphologyAttr(_Attr):
 
 
 class OrderAttr(_Attr):
-    order: Attr[NumberOptionalNumber] = None
+    order: Attr[Integer | Tuple[Integer, Integer]] = None
 
 
 class OrientAttr(_Attr):
@@ -844,9 +849,9 @@ class OverlineThicknessAttr(_Attr):
 
 
 class PaintOrderAttr(_Attr):
-    paint_order: (
-        Attr[Literal["normal", "fill", "stroke", "markers"]] | Inherit
-    ) = None
+    paint_order: Attr[
+        Literal["normal", "fill", "stroke", "markers"] | Inherit
+    ] = None
 
 
 class Panose1Attr(_Attr):
@@ -1007,7 +1012,7 @@ class RotateListOfNumbersAttr(_Attr):
 
 
 class RotateNumberAutoAutoReverseAttr(_Attr):
-    rotate: Attr[Number] | Auto | Literal["auto-reverse"] = None
+    rotate: Attr[Number | Auto | Literal["auto-reverse"]] = None
 
 
 class RxAttr(_Attr):

@@ -33,10 +33,16 @@ class Iri(CustomSerializable):
     """The path on the server, e.g. '/path/to/resource'."""
 
     query: str | None = None
-    """The query string of the IRI, e.g. '?key=value&key2=value2'."""
+    """
+    The query string of the IRI, without the leading `?`, e.g. 'key=value'
+    in 'https://example.com/path?key=value'.
+    """
 
     fragment: str | None = None
-    """The fragment identifier of the IRI, e.g. '#section1'."""
+    """
+    The fragment identifier of the IRI, without the leading `#`, e.g.
+    'section1' in 'https://example.com/path#section1'.
+    """
 
     @functools.cached_property
     def is_local(self) -> bool:
@@ -97,29 +103,21 @@ class Iri(CustomSerializable):
         Returns:
             An instance of the Iri class with the parsed components.
 
-        Raises:
-            ValueError: If the IRI is invalid.
-
         """
         if iri.startswith("#"):
             return cls(fragment=iri[1:])
 
-        try:
-            match = rfc3986.misc.IRI_MATCHER.match(iri)
-            assert match is not None  # every component is optional
-            parsed = rfc3986.IRIReference(**match.groupdict())
+        match = rfc3986.misc.IRI_MATCHER.match(iri)
+        assert match is not None  # every component is optional
+        parsed = rfc3986.IRIReference(**match.groupdict())
 
-            return cls(
-                scheme=parsed.scheme,
-                authority=parsed.authority,
-                path=parsed.path,
-                query=parsed.query,
-                fragment=parsed.fragment,
-            )
-
-        except Exception as e:
-            msg = f"Invalid IRI: {iri}"
-            raise ValueError(msg) from e
+        return cls(
+            scheme=parsed.scheme,
+            authority=parsed.authority,
+            path=parsed.path,
+            query=parsed.query,
+            fragment=parsed.fragment,
+        )
 
 
 @final
@@ -164,6 +162,9 @@ IriType: TypeAlias = Annotated[
     Iri,
     pydantic.BeforeValidator(
         lambda v: Iri.from_str(v) if isinstance(v, str) else v
+    ),
+    pydantic.AfterValidator(
+        lambda v: v.to_iri() if isinstance(v, FuncIri) else v
     ),
 ]
 FuncIriType: TypeAlias = Annotated[

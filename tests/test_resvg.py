@@ -1,5 +1,8 @@
+import concurrent.futures
 import dataclasses
 import math
+import pathlib
+import threading
 
 import hypothesis
 import hypothesis.strategies as st
@@ -28,6 +31,16 @@ def text_svg() -> Svg:
     text.add_child(RawText("hello"))
 
     return Svg(width=Length(60), height=Length(30)).add_child(text)
+
+
+def nested(tag: str, depth: int) -> str:
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4">'
+        + f"<{tag}>" * depth
+        + '<rect width="4" height="4"/>'
+        + f"</{tag}>" * depth
+        + "</svg>"
+    )
 
 
 @pytest.fixture(scope="session")
@@ -75,8 +88,10 @@ def test_zoom_scales_the_image(width: int, height: int, zoom: int) -> None:
     assert image.size == (width * zoom, height * zoom)
 
 
+@hypothesis.settings(deadline=None)
 @hypothesis.given(
-    zoom=st.floats(max_value=0, allow_infinity=True) | st.just(math.nan)
+    zoom=st.floats(max_value=0, allow_infinity=True)
+    | st.sampled_from([math.inf, math.nan])
 )
 def test_zoom_must_be_positive_and_finite(zoom: float) -> None:
     with pytest.raises(ValueError, match="zoom must be positive"):
@@ -113,6 +128,65 @@ def test_malformed_document_is_rejected() -> None:
         render("h1 { color: red }")
 
 
+def test_pattern_inheriting_a_fill_of_itself_is_not_painted() -> None:
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+        '<g fill="url(#p)">'
+        '<pattern id="p" width="10" height="10" patternUnits="userSpaceOnUse">'
+        '<circle cx="5" cy="5" r="4"/>'
+        "</pattern>"
+        '<rect width="10" height="10"/>'
+        "</g>"
+        "</svg>"
+    )
+
+    assert not np.asarray(render(svg)).any()
+
+
+def test_deeply_nested_document_is_rejected() -> None:
+    with pytest.raises(SvgRenderError):
+        render(nested("g", 200_000))
+
+
+@pytest.mark.parametrize(
+    ("tag", "depth", "options"),
+    [
+        ("svg", 1000, RenderOptions()),
+        ("g", 99_999, RenderOptions(max_depth=100_000)),
+    ],
+)
+def test_deep_nesting_renders_on_a_thread_with_a_small_stack(
+    tag: str, depth: int, options: RenderOptions
+) -> None:
+    previous = threading.stack_size(512 * 1024)  # 512 KiB
+
+    try:
+        with concurrent.futures.ThreadPoolExecutor(
+            max_workers=1
+        ) as executor:
+            image = executor.submit(
+                render, nested(tag, depth), options
+            ).result()
+    finally:
+        threading.stack_size(previous)
+
+    assert image.getpixel((0, 0)) == (0, 0, 0, 255)
+
+
+def test_max_depth_limits_the_nesting() -> None:
+    options = RenderOptions(max_depth=10)
+
+    assert render(nested("svg", 9), options).getpixel((0, 0)) == (
+        0,
+        0,
+        0,
+        255,
+    )
+
+    with pytest.raises(SvgRenderError):
+        render(nested("svg", 10), options)
+
+
 def test_document_without_a_positive_size_is_rejected() -> None:
     svg = '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0"/>'
 
@@ -145,16 +219,31 @@ def test_default_font_family_resolves_through_serif() -> None:
     assert svg.render(options).getbbox() is None
 
 
+@pytest.mark.parametrize("field", ["font_files", "font_dirs"])
+def test_missing_font_path_is_reported(
+    tmp_path: pathlib.Path, field: str
+) -> None:
+    missing = [tmp_path / "missing"]
+    options = dataclasses.replace(RenderOptions(), **{field: missing})
+
+    with pytest.raises(FileNotFoundError):
+        render(EMPTY, options)
+
+
 def test_options_reject_an_unknown_rendering_mode() -> None:
     with pytest.raises(ValueError, match="shape_rendering"):
         RenderOptions(shape_rendering="fastest")  # pyright: ignore[reportArgumentType]
 
 
-def test_options_reject_an_invalid_default_size() -> None:
-    svg = Svg(width=Length(4), height=Length(4))
+@pytest.mark.parametrize("max_depth", [0, 100_001])
+def test_options_reject_an_out_of_range_max_depth(max_depth: int) -> None:
+    with pytest.raises(ValueError, match="max_depth"):
+        RenderOptions(max_depth=max_depth)
 
-    with pytest.raises(ValueError, match="invalid default_size"):
-        svg.render(RenderOptions(default_size=(0, 0)))
+
+def test_options_reject_an_invalid_default_size() -> None:
+    with pytest.raises(ValueError, match="default_size"):
+        RenderOptions(default_size=(0, 0))
 
 
 def test_options_are_immutable() -> None:

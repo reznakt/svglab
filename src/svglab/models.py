@@ -20,6 +20,8 @@ from typing_extensions import (
     override,
 )
 
+from svglab.constants import XML_WHITESPACE
+
 
 _T = TypeVar("_T")
 _ListOrTupleT = TypeVar("_ListOrTupleT", list[str], tuple[str, ...])
@@ -83,9 +85,9 @@ def convert(
 ) -> _BaseModelT:
     """Convert a pydantic model to another pydantic model.
 
-    Fields that are defined on both models are copied over. If the source model
-    has extra fields, they are included in the new model as well. Other fields
-    are discarded.
+    Fields that are defined on both models and are not `None` are copied over.
+    If the source model has extra fields, they are included in the new model as
+    well. Other fields are discarded.
 
     Fields that are not part of the initializer are never copied. Such fields
     hold state that belongs to the source instance rather than to its value.
@@ -107,23 +109,26 @@ def convert(
         The converted model.
 
     """
+    target_fields = target_type.model_fields
     common_fields = {
         name
-        for name in (
-            type(source).model_fields.keys()
-            & target_type.model_fields.keys()
-        )
-        if target_type.model_fields[name].init is not False
+        for name in type(source).model_fields.keys() & target_fields.keys()
+        if target_fields[name].init is not False
     }
 
-    data = {field: getattr(source, field) for field in common_fields}
+    data = {
+        field: value
+        for field in common_fields
+        if (value := getattr(source, field)) is not None
+    }
 
     if source.model_extra is not None:
         data |= source.model_extra
 
-    target = target_type.model_validate(data, strict=strict)
+    if deepcopy:
+        data = copy.deepcopy(data)
 
-    return copy.deepcopy(target) if deepcopy else target
+    return target_type.model_validate(data, strict=strict)
 
 
 def _parse_list(
@@ -159,7 +164,11 @@ def _parse_list(
         ('a', 'b')
 
     """
-    result = (part for part in re.split(r"\s+|\s*,\s*", text) if part)
+    result = (
+        part
+        for part in re.split(r"\s+|\s*,\s*", text, flags=re.ASCII)
+        if part
+    )
     return collection(result)
 
 
@@ -195,7 +204,11 @@ def _parse_semicolon_list(text: str, /) -> list[str]:
         []
 
     """
-    return [item for part in text.split(";") if (item := part.strip())]
+    return [
+        item
+        for part in text.split(";")
+        if (item := part.strip(XML_WHITESPACE))
+    ]
 
 
 class SemicolonSeparated(list[_T]):
@@ -211,7 +224,10 @@ List: TypeAlias = Annotated[
     list[_T],
     _get_validator(functools.partial(_parse_list, collection=list)),
 ]
-"""Pydantic field for a list of strings. Uses `_parse_list` as a validator."""
+"""
+Pydantic field for a whitespace- or comma-separated list. Uses
+`_parse_list` as a validator.
+"""
 
 SemicolonList: TypeAlias = Annotated[
     list[_T],
@@ -227,7 +243,10 @@ Tuple: TypeAlias = Annotated[
     tuple[*_Ts],
     _get_validator(functools.partial(_parse_list, collection=tuple)),
 ]
-"""Pydantic field for a tuple of strings. Uses `_parse_list` as a validator."""
+"""
+Pydantic field for a whitespace- or comma-separated tuple. Uses
+`_parse_list` as a validator.
+"""
 
 
 class BaseModel(pydantic.BaseModel):

@@ -272,7 +272,7 @@ AttributeName: TypeAlias = Literal[
     "z",
     "zoomAndPan",
 ]
-""" Type for all SVG attribute names. """
+"""Type for all SVG attribute names."""
 
 
 def _is_valid_identifier(name: str) -> bool:

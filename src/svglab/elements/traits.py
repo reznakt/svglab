@@ -70,7 +70,14 @@ class _GraphicalOperations(Element):
         Returns:
             The bounding box of the element, or `None` if the element is not
             visible. The bounding box is a tuple of the form `(x_min, y_min,
-            x_max, y_max)`.
+            x_max, y_max)`, in pixels of the image that the root `svg`
+            element renders to. `x_max` and `y_max` are exclusive: they lie
+            one past the last covered pixel, so the box is `x_max - x_min`
+            pixels wide and `y_max - y_min` pixels tall.
+
+        Raises:
+            ValueError: If the element is not part of an SVG tree, or if the
+                size of the image cannot be determined.
 
         """
         return visible_bbox(self) if visible_only else bbox(self)
@@ -87,6 +94,11 @@ class _GraphicalOperations(Element):
         A mask is a 2D boolean array with `True` values where the element is
         located (or visible) in the rendered SVG and `False` values elsewhere.
 
+        If only one of `width` and `height` is given, the other is calculated
+        to preserve the aspect ratio of the root SVG element. If both are
+        given, the SVG is scaled to fit inside them, preserving its aspect
+        ratio.
+
         Args:
             visible_only: If `True`, only the visible parts of the element are
                 included in the mask. If `False`, the mask includes all parts
@@ -98,6 +110,10 @@ class _GraphicalOperations(Element):
 
         Returns:
             A 2D boolean array representing the mask of the element.
+
+        Raises:
+            ValueError: If the element is not part of an SVG tree, or if the
+                size of the mask cannot be determined or is not positive.
 
         """
         return (
@@ -133,9 +149,8 @@ class Shape(PathLengthAttr, GraphicsElement):
         the shape's `stroke-dasharray` and `stroke-dashoffset` attributes
         so that the visual appearance of the shape remains unchanged.
 
-        The shape must have the `pathLength` attribute defined. The `Length`
-        values of the scaled attributes must be either in percentages (`%`) or
-        convertible to user units. Percentage values are not scaled.
+        The shape must have the `pathLength` attribute defined. Percentage
+        values are not scaled.
 
         Args:
             value: The new value for the `pathLength` attribute. Must be
@@ -144,8 +159,6 @@ class Shape(PathLengthAttr, GraphicsElement):
         Raises:
             ValueError: If the `value` is not positive.
             RuntimeError: If the current path length is `None`.
-            SvgUnitConversionError: If the attribute values cannot be converted
-                to user units.
 
         """
         if value <= 0:
@@ -178,6 +191,10 @@ class BasicShape(Shape, metaclass=abc.ABCMeta):
         Returns:
             A `PathData` instance representing the path data.
 
+        Raises:
+            SvgUnitConversionError: If a length attribute is not convertible
+                to user units.
+
         """
         ...
 
@@ -187,13 +204,18 @@ class BasicShape(Shape, metaclass=abc.ABCMeta):
 
         The resulting `Path` element's path data produce the same visual result
         as the original basic shape. The `Path` element will have the same
-        attributes as the original basic shape.
+        attributes as the original basic shape, except for those that define
+        its geometry (such as `x`, `width` or `r`), which `d` replaces.
 
         The resulting element is detached from the element tree; its parent is
         `None`, and it holds deep copies of the children of this shape.
 
         Returns:
             A `Path` element representing the basic shape.
+
+        Raises:
+            SvgUnitConversionError: If a length attribute is not convertible
+                to user units.
 
         """
         ...

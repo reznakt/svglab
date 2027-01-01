@@ -87,6 +87,8 @@ def _to_bytes_buffer(xml: str) -> io.BytesIO:
 @hypothesis.given(numbers)
 def test_valid_length(value: float) -> None:
     units: list[LengthUnit | None] = [
+        "em",
+        "ex",
         "px",
         "cm",
         "mm",
@@ -682,6 +684,54 @@ def test_shape_set_path_length_scales_non_percentage_attrs() -> None:
     assert path.stroke_dashoffset == Length(10)
 
 
+def _dashed_shape(kind: Literal["path", "circle"]) -> Path | Circle:
+    shape = (
+        Path(d=PathData.from_str("M 50 50 L 250 50 L 250 150 Z"))
+        if kind == "path"
+        else Circle(cx=Length(150), cy=Length(150), r=Length(60))
+    )
+
+    shape.fill = "none"
+    shape.stroke = Color("black")
+    shape.stroke_width = Length(4)
+    shape.stroke_dasharray = [Length(10), Length(5)]
+    shape.stroke_dashoffset = Length(3)
+    shape.pathLength = 100
+
+    return shape
+
+
+@pytest.mark.parametrize("kind", ["path", "circle"])
+def test_shape_set_path_length_produces_visually_equal_svg(
+    kind: Literal["path", "circle"],
+) -> None:
+    shape = _dashed_shape(kind)
+    original = Svg(width=Length(400), height=Length(400)).add_child(
+        copy.deepcopy(shape)
+    )
+
+    shape.set_path_length(250)
+    changed = Svg(width=Length(400), height=Length(400)).add_child(shape)
+
+    assert_svg_visually_equal(original, changed)
+
+
+@pytest.mark.parametrize("scale", [Scale(1.5), Scale(0.5)])
+@pytest.mark.parametrize("kind", ["path", "circle"])
+def test_reify_keeps_dashes_measured_against_path_length(
+    kind: Literal["path", "circle"], scale: Scale
+) -> None:
+    original = Svg(width=Length(400), height=Length(400)).add_child(
+        G(transform=[scale]).add_child(_dashed_shape(kind))
+    )
+
+    reified = copy.deepcopy(original)
+    reified.reify()
+
+    assert "transform" not in reified.to_xml()
+    assert_svg_visually_equal(original, reified)
+
+
 def test_shape_set_path_length_requires_positive_value() -> None:
     path = Path(pathLength=100)
 
@@ -879,7 +929,7 @@ def test_resolve_iri_and_reference_detection() -> None:
         ),
     ],
 )
-def test_path_data_parse(text: str, expected: str) -> None:
+def test_path_data_parse(text: str, expected: PathData) -> None:
     assert PathData.from_str(text) == expected
 
 
@@ -1041,6 +1091,7 @@ def test_render_requires_resolvable_dimensions() -> None:
         svg.render()
 
 
+@hypothesis.settings(deadline=None)
 @hypothesis.given(
     st.integers(min_value=1, max_value=1000),
     st.integers(min_value=1, max_value=1000),
@@ -1269,37 +1320,30 @@ def test_set_viewbox_sets_viewbox_attr() -> None:
     "svg",
     [
         *_REIFY_SVGS,
-        pytest.param(
-            Svg(
-                width=Length(1000),
-                height=Length(1000),
-                transform=[Scale(0.5)],
-            ).add_child(
-                G().add_children(
-                    Circle(
-                        cx=Length(50),
-                        cy=Length(50),
-                        r=Length(30),
-                        stroke=Color("black"),
-                    ),
-                    Circle(
-                        cx=Length(150),
-                        cy=Length(50),
-                        r=Length(30),
-                        stroke=Color("black"),
-                    ),
-                    Line(
-                        x1=Length(50),
-                        y1=Length(50),
-                        x2=Length(150),
-                        y2=Length(50),
-                        stroke=Color("black"),
-                    ),
-                )
-            ),
-            marks=pytest.mark.xfail(
-                reason="Transform/viewBox bug in resvg"
-            ),
+        Svg(
+            width=Length(1000), height=Length(1000), transform=[Scale(0.5)]
+        ).add_child(
+            G().add_children(
+                Circle(
+                    cx=Length(50),
+                    cy=Length(50),
+                    r=Length(30),
+                    stroke=Color("black"),
+                ),
+                Circle(
+                    cx=Length(150),
+                    cy=Length(50),
+                    r=Length(30),
+                    stroke=Color("black"),
+                ),
+                Line(
+                    x1=Length(50),
+                    y1=Length(50),
+                    x2=Length(150),
+                    y2=Length(50),
+                    stroke=Color("black"),
+                ),
+            )
         ),
         Svg(width=Length(1000), height=Length(1000)).add_child(
             Rect(

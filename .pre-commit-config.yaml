@@ -1,8 +1,3 @@
-default_install_hook_types:
-  - pre-commit
-  - post-checkout
-  - post-merge
-
 fail_fast: true
 
 # Hooks with the same priority run concurrently, so every hook that edits files
@@ -100,7 +95,7 @@ repos:
         name: versioncheck
         entry: just versioncheck
         language: system
-        types: [python]
+        types_or: [python, pyi]
         pass_filenames: false
       - id: licensecheck
         priority: 70
@@ -114,7 +109,7 @@ repos:
         name: typecheck
         entry: just typecheck
         language: system
-        types: [python]
+        types_or: [python, pyi]
         pass_filenames: false
       - id: test
         priority: 70

@@ -31,7 +31,7 @@ AngleUnit: TypeAlias = Literal["deg", "grad", "rad", "turn"] | None
 
 _convert: Final[Converter[Angle, AngleUnit]] = make_converter(
     conversion_table={
-        ("deg", "grad"): 10 / 9,
+        ("grad", "deg"): 0.9,
         ("rad", "deg"): 180 / math.pi,
         ("turn", "deg"): 360,
         (None, "deg"): 1,
@@ -52,6 +52,8 @@ class Angle(
     - `grad`: gradians
     - `rad`: radians
     - `turn`: turns
+
+    If the unit is set to `None`, the angle is considered to be in degrees.
     """
 
     value: float
@@ -99,6 +101,9 @@ class Angle(
     @override
     def __mul__(self, other: float) -> Self:
         return type(self)(value=self.value * other, unit=self.unit)
+
+    def __bool__(self) -> bool:
+        return bool(self.value)
 
     @override
     def __float__(self) -> float:

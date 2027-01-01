@@ -2,6 +2,16 @@ use resvg::{tiny_skia, usvg};
 
 use crate::errors::Error;
 
+const STACK_BASE: usize = 1 << 20; // 1 MiB
+const STACK_PER_LEVEL: usize = 6 << 10; // 6 KiB
+
+fn estimate_stack_size(max_depth: u32) -> usize {
+    usize::try_from(max_depth)
+        .unwrap_or(usize::MAX)
+        .saturating_mul(STACK_PER_LEVEL)
+        .saturating_add(STACK_BASE)
+}
+
 fn allocate_pixmap(size: tiny_skia::IntSize) -> Result<tiny_skia::Pixmap, Error> {
     let too_large = || {
         Error::Memory(format!(
@@ -26,7 +36,22 @@ fn allocate_pixmap(size: tiny_skia::IntSize) -> Result<tiny_skia::Pixmap, Error>
 
 pub(crate) fn rasterize(
     svg: &str,
-    options: &usvg::Options<'_>,
+    options: &usvg::Options,
+    resolvers: &usvg::Resolvers<'_>,
+    background: Option<(u8, u8, u8, u8)>,
+    zoom: f32,
+) -> Result<(u32, u32, Vec<u8>), Error> {
+    let stack_size = estimate_stack_size(options.max_depth);
+
+    stacker::maybe_grow(stack_size, stack_size, || {
+        render_pixels(svg, options, resolvers, background, zoom)
+    })
+}
+
+fn render_pixels(
+    svg: &str,
+    options: &usvg::Options,
+    resolvers: &usvg::Resolvers<'_>,
     background: Option<(u8, u8, u8, u8)>,
     zoom: f32,
 ) -> Result<(u32, u32, Vec<u8>), Error> {
@@ -36,7 +61,7 @@ pub(crate) fn rasterize(
         )));
     }
 
-    let tree = usvg::Tree::from_str(svg, options)
+    let tree = usvg::Tree::from_str(svg, options, resolvers)
         .map_err(|error| Error::Render(format!("cannot parse SVG: {error}")))?;
 
     let size = tree
@@ -58,4 +83,58 @@ pub(crate) fn rasterize(
     );
 
     Ok((pixmap.width(), pixmap.height(), pixmap.take_demultiplied()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fonts::{FontOptions, font_resolver};
+
+    const CONSTRUCTS: [(&str, &str); 5] = [
+        ("<g>", "</g>"),
+        (r#"<svg width="4" height="4">"#, "</svg>"),
+        ("<a>", "</a>"),
+        ("<switch>", "</switch>"),
+        (r#"<g mask="url(#m)">"#, "</g>"),
+    ];
+
+    fn nested(open: &str, close: &str, depth: usize) -> String {
+        format!(
+            concat!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4">"#,
+                r#"<mask id="m"><rect width="4" height="4" fill="white"/></mask>"#,
+                r#"<filter id="f"><feGaussianBlur stdDeviation="1"/></filter>"#,
+                "{}",
+                r#"<text y="4" font-size="4">x</text>"#,
+                r#"<rect width="4" height="4" filter="url(#f)"/>"#,
+                "{}</svg>",
+            ),
+            open.repeat(depth),
+            close.repeat(depth),
+        )
+    }
+
+    #[test]
+    fn stack_budget_has_headroom() {
+        let fonts = font_resolver(&FontOptions::default()).unwrap();
+        let resolvers = usvg::Resolvers {
+            font: &fonts,
+            ..usvg::Resolvers::default()
+        };
+
+        for depth in [1_024, 10_000] {
+            for (open, close) in CONSTRUCTS {
+                let svg = nested(open, close, depth);
+                let options = usvg::Options {
+                    max_depth: u32::try_from(depth + 4).unwrap(),
+                    ..usvg::Options::default()
+                };
+
+                stacker::grow(estimate_stack_size(options.max_depth) / 3 * 2, || {
+                    render_pixels(&svg, &options, &resolvers, None, 1.0)
+                })
+                .unwrap();
+            }
+        }
+    }
 }

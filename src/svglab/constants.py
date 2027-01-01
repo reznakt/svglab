@@ -14,3 +14,6 @@ FLOAT_RELATIVE_TOLERANCE: Final = 1e-9
 
 FLOAT_ABSOLUTE_TOLERANCE: Final = 1e-9
 """The absolute tolerance used for floating-point comparisons."""
+
+XML_WHITESPACE: Final = " \t\n\r"
+"""The characters that XML treats as whitespace."""

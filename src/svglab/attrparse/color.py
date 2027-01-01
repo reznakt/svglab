@@ -3,6 +3,8 @@
 Use `Color` to represent colors in SVG. Use `ColorType` in Pydantic fields.
 """
 
+import re
+
 import pydantic_extra_types.color
 from typing_extensions import TypeAlias, override
 
@@ -49,11 +51,45 @@ def _alpha_channel_as_percentage(original: str) -> str:
     return f"{func}({', '.join(values)})"
 
 
+def _is_hex_without_hash(text: str, /) -> bool:
+    """Check whether a string is a hex color without the leading `#`.
+
+    Args:
+        text: The string to check.
+
+    Returns:
+        Whether `text` is a hex color without the leading `#`.
+
+    Examples:
+        >>> _is_hex_without_hash("ff0000")
+        True
+        >>> _is_hex_without_hash("0xff0000")
+        True
+        >>> _is_hex_without_hash("#ff0000")
+        False
+        >>> _is_hex_without_hash("red")
+        False
+
+    """
+    pattern = r"\s*(0x)?[0-9a-f]+\s*"
+    return re.fullmatch(pattern, text, flags=re.IGNORECASE) is not None
+
+
 class Color(pydantic_extra_types.color.Color, CustomSerializable):
     """Represents the SVG `<color>` type.
 
     This class is used to represent colors in SVG.
     """
+
+    @override
+    def __init__(
+        self, value: pydantic_extra_types.color.ColorType
+    ) -> None:
+        if isinstance(value, str) and _is_hex_without_hash(value):
+            msg = f"Invalid color string: {value!r}"
+            raise ValueError(msg)
+
+        super().__init__(value)
 
     @override
     def as_rgb(self, *, alpha_channel: AlphaChannelMode = "float") -> str:

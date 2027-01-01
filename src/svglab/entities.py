@@ -115,6 +115,14 @@ _REFERENCE_ATTR_NAMES: Final[tuple[AttributeName, ...]] = (
 )
 """Attributes that may hold an IRI reference to another element."""
 
+_NORMALIZED_TO_ATTR_NAME: Final = dict(ATTR_NAME_TO_NORMALIZED.inverse)
+"""Attribute names keyed by their normalized names."""
+
+_NORMALIZED_TO_ELEMENT_NAME: Final = dict(
+    ELEMENT_NAME_TO_NORMALIZED.inverse
+)
+"""Element names keyed by their normalized names."""
+
 
 class StrokeWidthScaled:
     """The element's `stroke-width` attribute should be scaled."""
@@ -271,6 +279,7 @@ def scale_distance_along_a_path_attrs(element: object, by: float) -> None:
     """Scale distance-along-a-path attributes of the element.
 
     The attributes are:
+
     - `stroke-dasharray`
     - `stroke-dashoffset`
 
@@ -624,16 +633,18 @@ def element_name(element: Element, /) -> str:
         'foo'
 
     """
-    if isinstance(element, UnknownElement):
+    if type(element) is UnknownElement:
         return element.element_name
 
-    return ELEMENT_NAME_TO_NORMALIZED.inverse[type(element).__name__]
+    return _NORMALIZED_TO_ELEMENT_NAME[type(element).__name__]
 
 
 class Entity(BaseModel, metaclass=abc.ABCMeta):
     """The base class of the SVG element hierarchy."""
 
-    parent: Element | None = pydantic.Field(default=None, init=False)
+    parent: Element | None = pydantic.Field(
+        default=None, init=False, frozen=True
+    )
 
     def to_xml(
         self, *, pretty: bool = True, formatter: Formatter | None = None
@@ -642,7 +653,8 @@ class Entity(BaseModel, metaclass=abc.ABCMeta):
 
         Args:
             pretty: Whether to produce pretty-printed XML.
-            formatter: The formatter to use for serialization.
+            formatter: The formatter to use for serialization. If `None`,
+                the current formatter is used.
 
         Returns:
             The XML representation of the element.
@@ -736,7 +748,8 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
     """An element.
 
     An element is an entity that has a name, a set of attributes,
-    and (optionally) one or more elements as children.
+    and (optionally) one or more entities, such as elements or text, as
+    children.
 
     Elements can have standard attributes (for example, `id`, `class`,
     `color`) and non-standard user-defined attributes.
@@ -780,8 +793,9 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
     def extra_attrs(self) -> Mapping[str, str]:
         """Get the extra attributes of the element.
 
-        Extra attributes are user-defined attributes that are not part of the
-        SVG standard.
+        Extra attributes are attributes that are not part of the SVG
+        standard for the element, such as user-defined attributes or SVG
+        attributes of other elements.
 
         Returns:
             A mapping of extra attribute names to their values. The mapping
@@ -794,7 +808,8 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
     def standard_attrs(self) -> Mapping[AttributeName, object]:
         """Get the standard attributes of the element.
 
-        Standard attributes are attributes that are part of the SVG standard.
+        Standard attributes are attributes that are part of the SVG standard
+        for the element.
 
         Returns:
             A mapping of standard attribute names to their values. The mapping
@@ -804,7 +819,6 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
         # `model_dump()` would walk the ancestor chain via `parent`
         extra = self.model_extra or {}
         fields = type(self).model_fields
-        normalized = ATTR_NAME_TO_NORMALIZED
         result: dict[AttributeName, object] = {}
 
         # only fields that were set can hold a non-`None` value
@@ -812,7 +826,7 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
             if name in extra or name not in fields:
                 continue
 
-            attr = normalized.inverse.get(name)
+            attr = _NORMALIZED_TO_ATTR_NAME.get(name)
 
             if attr is None:
                 continue
@@ -866,6 +880,10 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
     def __delitem__(self, key: str) -> None:
         assert self.model_extra is not None, "model_extra is None"
         del self.model_extra[key]
+
+    def __contains__(self, key: object) -> bool:
+        assert self.model_extra is not None, "model_extra is None"
+        return key in self.model_extra
 
     # endregion
     # region Equality and Representation
@@ -925,8 +943,7 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
     def children(self) -> Generator[Entity]:
         """Iterate over the children of the element.
 
-        The children are returned in the order they were added to the
-        element.
+        The children are returned in document order.
 
         Yields:
             The children of the element.
@@ -975,7 +992,8 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
         """Iterate over the next siblings of the element.
 
         The next siblings are the siblings that come after the element in
-        the parent's children list.
+        the parent's children list. They are returned in document order, so
+        the closest sibling comes first.
 
         Yields:
             The next siblings of the element.
@@ -996,7 +1014,8 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
         """Iterate over the previous siblings of the element.
 
         The previous siblings are the siblings that come before the element
-        in the parent's children list.
+        in the parent's children list. They are returned in document order,
+        so the closest sibling comes last.
 
         Yields:
             The previous siblings of the element.
@@ -1014,9 +1033,9 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
         """Iterate over the siblings of the element.
 
         The siblings are the children of the element's parent, excluding
-        the element itself.
+        the element itself. They are returned in document order.
 
-        If you wish to include the element itself, use `self.parent.children`
+        If you wish to include the element itself, use `self.parent.children`.
 
         Yields:
             The siblings of the element.
@@ -1095,7 +1114,7 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
 
         Raises:
             ValueError: If any child is the same as the element itself or
-                if any child already has a parent.
+                its ancestor, or if any child already has a parent.
 
         """
         for child in children:
@@ -1233,7 +1252,7 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
 
         Args:
             elements: The elements to search for. Can be element names or
-                element classes.  If no search criteria are provided, all
+                element classes. If no search criteria are provided, all
                 elements are returned.
             recursive: If `False`, only search the direct children of the
                 element, otherwise search all descendants.
@@ -1383,7 +1402,7 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
             raise ValueError(msg) from e
 
     def references_other_element(self) -> bool:
-        """Check if the element contains IRI reference to another element.
+        """Check if the element contains an IRI reference to another element.
 
         This method checks if the element contains any attributes that
         reference another element in the document. The reference must be
@@ -1401,9 +1420,11 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
         return self.__references_element_in(self.__document_ids())
 
     def __document_ids(self) -> frozenset[str]:
+        root = self.get_root()
+
         return frozenset(
             element.id
-            for element in self.get_root().find_all()
+            for element in itertools.chain([root], root.find_all())
             if element.id is not None
         )
 
@@ -1470,8 +1491,6 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
             is_xml=True,
         )
 
-        element.can_be_empty_element = len(self.__children) == 0
-
         for key, value in self.all_attrs().items():
             element[key] = serialize_attr(key, value)
 
@@ -1515,6 +1534,7 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
         attribute of the element.
 
         The main transform attributes for the elements are:
+
         - `gradientTransform` for `linearGradient` and `radialGradient`
         - `patternTransform` for `pattern`
         - `transform` for all other elements
@@ -1846,11 +1866,12 @@ class CharacterData(Entity, metaclass=abc.ABCMeta):
     Text-based elements are elements that are represented by a single string.
 
     Common examples of text-based elements in XML are:
+
     - `CDATA` sections (`CData`)
     - comments (`Comment`)
-    - text (`Text`)
-    - processing instructions (for example, `<?xml version="1.0"?>`)
-    - Document Type Definitions (DTDs; for example, `<!DOCTYPE html>`)
+    - text (`RawText`)
+    - processing instructions (for example, `<?xml-stylesheet ...?>`)
+    - document type declarations (for example, `<!DOCTYPE svg>`)
     """
 
     content: str = pydantic.Field(frozen=True, min_length=1)

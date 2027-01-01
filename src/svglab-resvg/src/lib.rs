@@ -10,7 +10,7 @@ use pyo3::types::PyBytes;
 use resvg::usvg;
 
 use crate::errors::Error;
-use crate::fonts::{FontOptions, build_fonts, default_family};
+use crate::fonts::{FontOptions, font_resolver};
 use crate::raster::rasterize;
 
 fn parse<T: FromStr>(name: &str, value: &str) -> Result<T, Error> {
@@ -35,6 +35,7 @@ fn parse<T: FromStr>(name: &str, value: &str) -> Result<T, Error> {
     font_size,
     image_rendering,
     languages,
+    max_depth,
     monospace_family,
     resources_dir,
     sans_serif_family,
@@ -59,6 +60,7 @@ fn render(
     font_size: f32,
     image_rendering: &str,
     languages: Vec<String>,
+    max_depth: u32,
     monospace_family: Option<String>,
     resources_dir: Option<PathBuf>,
     sans_serif_family: Option<String>,
@@ -78,6 +80,10 @@ fn render(
     let shape_rendering: usvg::ShapeRendering = parse("shape_rendering", shape_rendering)?;
     let text_rendering: usvg::TextRendering = parse("text_rendering", text_rendering)?;
 
+    let font_family = font_family
+        .or_else(|| serif_family.clone())
+        .unwrap_or_else(|| usvg::Options::default().font_family);
+
     let font_options = FontOptions {
         cursive_family,
         fantasy_family,
@@ -90,25 +96,27 @@ fn render(
     };
 
     let (width, height, pixels) = py.detach(move || {
-        let fonts = build_fonts(&font_options)?;
-        let font_family = font_family.unwrap_or_else(|| default_family(&fonts));
-
         let options = usvg::Options {
             default_size,
             dpi,
             font_family,
             font_size,
-            fontdb: fonts,
             image_rendering,
             languages,
+            max_depth,
             resources_dir,
             shape_rendering,
             style_sheet,
             text_rendering,
-            ..usvg::Options::default()
         };
 
-        rasterize(&svg, &options, background, zoom)
+        let fonts = font_resolver(&font_options)?;
+        let resolvers = usvg::Resolvers {
+            font: &fonts,
+            ..usvg::Resolvers::default()
+        };
+
+        rasterize(&svg, &options, &resolvers, background, zoom)
     })?;
 
     Ok((width, height, PyBytes::new(py, &pixels).unbind()))

@@ -20,7 +20,7 @@ def test_render_width_uses_viewbox_aspect_ratio() -> None:
 
 
 def test_render_height_uses_viewbox_aspect_ratio() -> None:
-    assert parse_svg(SVG).render(height=1000).size == (930, 1000)
+    assert parse_svg(SVG).render(height=500).size == (465, 500)
 
 
 def test_render_fits_both_dimensions_into_viewbox_aspect_ratio() -> None:

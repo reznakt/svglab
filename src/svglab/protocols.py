@@ -30,8 +30,8 @@ SupportsFloatOrIndex: TypeAlias = SupportsFloat | SupportsIndex
 class CustomSerializable(Protocol):
     """Protocol for objects with special serialization behavior.
 
-    When a `Serializable` object is serialized, its `serialize()` method is
-    used to obtain the string representation, instead of using `str()`.
+    When a `CustomSerializable` object is serialized, its `serialize()` method
+    is used to obtain the string representation, instead of using `str()`.
     """
 
     def serialize(self) -> str:
@@ -72,11 +72,6 @@ class SupportsRAdd(Protocol[_T_contra]):
 @runtime_checkable
 class SupportsSub(Protocol[_T_contra]):
     def __sub__(self, other: _T_contra, /) -> Self: ...
-
-
-@runtime_checkable
-class SupportsRSub(Protocol[_T_contra]):
-    def __rsub__(self, other: _T_contra, /) -> Self: ...
 
 
 @runtime_checkable

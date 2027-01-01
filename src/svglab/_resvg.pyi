@@ -30,6 +30,7 @@ def render(
     font_size: float,
     image_rendering: ImageRendering,
     languages: Sequence[str],
+    max_depth: int,
     monospace_family: str | None,
     resources_dir: _Path | None,
     sans_serif_family: str | None,
