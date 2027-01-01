@@ -93,6 +93,12 @@ class RenderOptions:
     tags such as `en` or `en-US`.
     """
 
+    max_depth: int = pydantic.Field(default=1024, gt=0, le=100_000)
+    """
+    The deepest nesting of elements the renderer accepts. Rendering a
+    document nested more deeply raises `SvgRenderError`.
+    """
+
     monospace_family: str | None = None
     """
     The font family that resolves the `monospace` generic family. If `None`,
@@ -217,6 +223,7 @@ def render(
             font_size=options.font_size,
             image_rendering=options.image_rendering,
             languages=options.languages,
+            max_depth=options.max_depth,
             monospace_family=options.monospace_family,
             resources_dir=options.resources_dir,
             sans_serif_family=options.sans_serif_family,

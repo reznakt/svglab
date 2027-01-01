@@ -33,6 +33,16 @@ def text_svg() -> Svg:
     return Svg(width=Length(60), height=Length(30)).add_child(text)
 
 
+def nested(tag: str, depth: int) -> str:
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4">'
+        + f"<{tag}>" * depth
+        + '<rect width="4" height="4"/>'
+        + f"</{tag}>" * depth
+        + "</svg>"
+    )
+
+
 @pytest.fixture(scope="session")
 def system_font() -> None:
     if text_svg().render().getbbox() is None:
@@ -134,39 +144,47 @@ def test_pattern_inheriting_a_fill_of_itself_is_not_painted() -> None:
 
 
 def test_deeply_nested_document_is_rejected() -> None:
-    depth = 200_000
-    svg = (
-        '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1">'
-        + "<g>" * depth
-        + "</g>" * depth
-        + "</svg>"
-    )
-
     with pytest.raises(SvgRenderError):
-        render(svg)
+        render(nested("g", 200_000))
 
 
-def test_deep_nesting_renders_on_a_thread_with_a_small_stack() -> None:
-    depth = 1000
-    svg = (
-        '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4">'
-        + '<svg width="4" height="4">' * depth
-        + '<rect width="4" height="4"/>'
-        + "</svg>" * depth
-        + "</svg>"
-    )
-
+@pytest.mark.parametrize(
+    ("tag", "depth", "options"),
+    [
+        ("svg", 1000, RenderOptions()),
+        ("g", 99_999, RenderOptions(max_depth=100_000)),
+    ],
+)
+def test_deep_nesting_renders_on_a_thread_with_a_small_stack(
+    tag: str, depth: int, options: RenderOptions
+) -> None:
     previous = threading.stack_size(512 * 1024)  # 512 KiB
 
     try:
         with concurrent.futures.ThreadPoolExecutor(
             max_workers=1
         ) as executor:
-            image = executor.submit(render, svg).result()
+            image = executor.submit(
+                render, nested(tag, depth), options
+            ).result()
     finally:
         threading.stack_size(previous)
 
     assert image.getpixel((0, 0)) == (0, 0, 0, 255)
+
+
+def test_max_depth_limits_the_nesting() -> None:
+    options = RenderOptions(max_depth=10)
+
+    assert render(nested("svg", 9), options).getpixel((0, 0)) == (
+        0,
+        0,
+        0,
+        255,
+    )
+
+    with pytest.raises(SvgRenderError):
+        render(nested("svg", 10), options)
 
 
 def test_document_without_a_positive_size_is_rejected() -> None:
@@ -215,6 +233,12 @@ def test_missing_font_path_is_reported(
 def test_options_reject_an_unknown_rendering_mode() -> None:
     with pytest.raises(ValueError, match="shape_rendering"):
         RenderOptions(shape_rendering="fastest")  # pyright: ignore[reportArgumentType]
+
+
+@pytest.mark.parametrize("max_depth", [0, 100_001])
+def test_options_reject_an_out_of_range_max_depth(max_depth: int) -> None:
+    with pytest.raises(ValueError, match="max_depth"):
+        RenderOptions(max_depth=max_depth)
 
 
 def test_options_reject_an_invalid_default_size() -> None:

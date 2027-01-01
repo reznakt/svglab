@@ -35,6 +35,7 @@ fn parse<T: FromStr>(name: &str, value: &str) -> Result<T, Error> {
     font_size,
     image_rendering,
     languages,
+    max_depth,
     monospace_family,
     resources_dir,
     sans_serif_family,
@@ -59,6 +60,7 @@ fn render(
     font_size: f32,
     image_rendering: &str,
     languages: Vec<String>,
+    max_depth: u32,
     monospace_family: Option<String>,
     resources_dir: Option<PathBuf>,
     sans_serif_family: Option<String>,
@@ -101,11 +103,11 @@ fn render(
             font_size,
             image_rendering,
             languages,
+            max_depth,
             resources_dir,
             shape_rendering,
             style_sheet,
             text_rendering,
-            ..usvg::Options::default()
         };
 
         let fonts = font_resolver(&font_options)?;
