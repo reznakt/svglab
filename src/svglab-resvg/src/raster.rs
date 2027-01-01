@@ -3,7 +3,7 @@ use resvg::{tiny_skia, usvg};
 use crate::errors::Error;
 
 const STACK_BASE: usize = 1 << 20; // 1 MiB
-const STACK_PER_LEVEL: usize = 5 << 10; // 5 KiB
+const STACK_PER_LEVEL: usize = 6 << 10; // 6 KiB
 
 fn estimate_stack_size(max_depth: u32) -> usize {
     usize::try_from(max_depth)
