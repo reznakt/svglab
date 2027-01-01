@@ -1,6 +1,8 @@
+import concurrent.futures
 import dataclasses
 import math
 import pathlib
+import threading
 
 import hypothesis
 import hypothesis.strategies as st
@@ -142,6 +144,29 @@ def test_deeply_nested_document_is_rejected() -> None:
 
     with pytest.raises(SvgRenderError):
         render(svg)
+
+
+def test_deep_nesting_renders_on_a_thread_with_a_small_stack() -> None:
+    depth = 1000
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4">'
+        + '<svg width="4" height="4">' * depth
+        + '<rect width="4" height="4"/>'
+        + "</svg>" * depth
+        + "</svg>"
+    )
+
+    previous = threading.stack_size(512 * 1024)  # 512 KiB
+
+    try:
+        with concurrent.futures.ThreadPoolExecutor(
+            max_workers=1
+        ) as executor:
+            image = executor.submit(render, svg).result()
+    finally:
+        threading.stack_size(previous)
+
+    assert image.getpixel((0, 0)) == (0, 0, 0, 255)
 
 
 def test_document_without_a_positive_size_is_rejected() -> None:
