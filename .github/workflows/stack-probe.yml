@@ -1,0 +1,78 @@
+name: stack-probe
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: probe (${{ matrix.os }}, ${{ matrix.profile }})
+
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel, windows-latest]
+        profile: [release, dist]
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Build the test binary
+        run: |
+          cargo test --manifest-path src/svglab-resvg/Cargo.toml --profile "$PROFILE" --no-run --message-format=json > build.json
+          python -c "
+          import json
+          for line in open('build.json'):
+              m = json.loads(line)
+              if m.get('reason') == 'compiler-artifact' and m.get('executable') and m['profile']['test']:
+                  print(m['executable'])
+          " > bin.txt
+          cat bin.txt
+        env:
+          PROFILE: ${{ matrix.profile }}
+
+      - name: Probe the stack each construct needs
+        run: |
+          bin=$(cat bin.txt)
+          if command -v cygpath > /dev/null; then bin=$(cygpath -u "$bin"); fi
+          names=(g svg a switch mask-g)
+          probe() {
+            CONSTRUCT=$1 DEPTH=$2 PERCENT=$3 "$bin" --ignored --exact raster::tests::stack_probe -q 2>&1 | grep -q "1 passed"
+          }
+          {
+            echo "### $RUNNER_OS $RUNNER_ARCH, $PROFILE"
+            echo "| construct | depth | stack needed (% of budget) | headroom |"
+            echo "|---|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for i in 0 1 2 3 4; do
+            for depth in 1024 10000; do
+              lo=5
+              hi=1000
+              while [ $((hi - lo)) -gt 1 ]; do
+                mid=$(((lo + hi) / 2))
+                if probe "$i" "$depth" "$mid"; then hi=$mid; else lo=$mid; fi
+              done
+              line="| ${names[$i]} | $depth | $hi% | $(python -c "print(f'{100 / $hi:.2f}x')") |"
+              echo "$line"
+              echo "$line" >> "$GITHUB_STEP_SUMMARY"
+            done
+          done
+        env:
+          PROFILE: ${{ matrix.profile }}
+          LD_LIBRARY_PATH: ${{ env.pythonLocation }}/lib # the test binary links libpython

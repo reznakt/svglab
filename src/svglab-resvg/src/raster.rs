@@ -137,4 +137,28 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    #[ignore = "diagnostic"]
+    fn stack_probe() {
+        let var = |name: &str| std::env::var(name).unwrap().parse::<usize>().unwrap();
+        let (open, close) = CONSTRUCTS[var("CONSTRUCT")];
+        let depth = var("DEPTH");
+        let svg = nested(open, close, depth);
+        let fonts = font_resolver(&FontOptions::default()).unwrap();
+        let resolvers = usvg::Resolvers {
+            font: &fonts,
+            ..usvg::Resolvers::default()
+        };
+        let options = usvg::Options {
+            max_depth: u32::try_from(depth + 4).unwrap(),
+            ..usvg::Options::default()
+        };
+
+        stacker::grow(
+            estimate_stack_size(options.max_depth) * var("PERCENT") / 100,
+            || render_pixels(&svg, &options, &resolvers, None, 1.0),
+        )
+        .unwrap();
+    }
 }
