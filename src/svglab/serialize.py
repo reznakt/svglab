@@ -24,8 +24,10 @@ from types import TracebackType
 
 import pydantic
 from typing_extensions import (
+    TYPE_CHECKING,
     Annotated,
     Final,
+    Generic,
     Literal,
     Self,
     TypeAlias,
@@ -94,6 +96,38 @@ class PrecisionInterval:
         return self
 
 
+if TYPE_CHECKING:
+    # A dataclass takes a descriptor's __set__ type in its constructor
+    # and returns its __get__ type on read. Pydantic does the conversion.
+    _Input = TypeVar("_Input")
+
+    class _ConvertedField(Generic[_Input, _T]):
+        def __init__(self, *, default: _T) -> None: ...
+        def __get__(self, instance: object, owner: type) -> _T: ...
+        def __set__(self, instance: object, value: _Input) -> None: ...
+
+    _PrecisionTable: TypeAlias = _ConvertedField[
+        Iterable[PrecisionInterval], tuple[PrecisionInterval, ...]
+    ]
+else:
+    _ConvertedField = dataclasses.field
+
+    def _validate_as(input_type: object) -> pydantic.GetPydanticSchema:
+        # ValidateAs in Pydantic 2.12 also serializes as the input type.
+        # Use the stored type's native serializer to honor nested filters.
+        return pydantic.GetPydanticSchema(
+            lambda source, handler: {
+                **handler.generate_schema(input_type),
+                "serialization": handler(source),
+            }
+        )
+
+    _PrecisionTable: TypeAlias = Annotated[
+        tuple[PrecisionInterval, ...],
+        _validate_as(_Collected[PrecisionInterval]),
+    ]
+
+
 @dataclass(
     frozen=True,
     kw_only=True,
@@ -109,7 +143,7 @@ class FloatPrecisionSettings:
     precision to the formatter, for example `Formatter(general_precision=3)`.
     """
 
-    precision_table: _Collected[PrecisionInterval] = ()
+    precision_table: _PrecisionTable = _ConvertedField(default=())
     """
     An iterable of `PrecisionInterval` objects mapping intervals of
     floating-point numbers to their respective precision settings. The
@@ -175,16 +209,24 @@ class FloatPrecisionSettings:
         )
 
 
-_FloatPrecisionSettingsType: TypeAlias = Annotated[
-    FloatPrecisionSettings | _Precision | None,
-    pydantic.AfterValidator(
-        lambda v: (
-            v
-            if v is None or isinstance(v, FloatPrecisionSettings)
-            else FloatPrecisionSettings(fallback=v)
-        )
-    ),
-]
+_PrecisionInput: TypeAlias = FloatPrecisionSettings | _Precision | None
+
+if TYPE_CHECKING:
+    _PrecisionField: TypeAlias = _ConvertedField[
+        _PrecisionInput, FloatPrecisionSettings | None
+    ]
+else:
+    _PrecisionField: TypeAlias = Annotated[
+        FloatPrecisionSettings | None,
+        _validate_as(_PrecisionInput),
+        pydantic.AfterValidator(
+            lambda v: (
+                FloatPrecisionSettings(fallback=v)
+                if isinstance(v, int)
+                else v
+            )
+        ),
+    ]
 
 
 @final
@@ -273,34 +315,35 @@ class Formatter:
     For example, `.5` instead of `0.5`.
     """
 
-    general_precision: _FloatPrecisionSettingsType = (
-        FloatPrecisionSettings()
+    general_precision: _PrecisionField = _ConvertedField(
+        default=FloatPrecisionSettings()
     )
     """
     The precision settings to use when serializing general numbers. This can be
     an integer that specifies the number of decimal places to use, or a
-    `FloatPrecisionSettings` object.
+    `FloatPrecisionSettings` object. Integers are stored as settings with
+    the given fallback precision.
     """
 
-    coordinate_precision: _FloatPrecisionSettingsType = None
+    coordinate_precision: _PrecisionField = _ConvertedField(default=None)
     """
     Settings to use when serializing coordinates. If `None`,
     `general_precision` is used. See `general_precision` for more details.
     """
 
-    opacity_precision: _FloatPrecisionSettingsType = None
+    opacity_precision: _PrecisionField = _ConvertedField(default=None)
     """
     Settings to use when serializing opacity values. If `None`,
     `general_precision` is used. See `general_precision` for more details.
     """
 
-    angle_precision: _FloatPrecisionSettingsType = None
+    angle_precision: _PrecisionField = _ConvertedField(default=None)
     """
     Settings to use when serializing angles. If `None`, `general_precision`
     is used. See `general_precision` for more details.
     """
 
-    scale_precision: _FloatPrecisionSettingsType = None
+    scale_precision: _PrecisionField = _ConvertedField(default=None)
     """
     Settings to use when serializing scale values. If `None`,
     `general_precision` is used. See `general_precision` for more details.
@@ -438,7 +481,7 @@ class Formatter:
                 is set.
 
         """
-        settings: _FloatPrecisionSettingsType = None
+        settings: FloatPrecisionSettings | None = None
 
         for group in precision_group, "general":
             name = f"{group}_precision"
@@ -457,7 +500,7 @@ class Formatter:
             )
             raise TypeError(msg)
 
-        return cast(FloatPrecisionSettings, settings).get_precision(value)
+        return settings.get_precision(value)
 
     # the generated hash would fail on the `attribute_order` dict, so that
     # one field is hashed by its value instead
