@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
-use resvg::usvg::fontdb;
+use resvg::usvg::{self, fontdb};
 
 use crate::errors::Error;
 
@@ -124,11 +124,7 @@ fn load_fonts(options: &FontOptions) -> Result<Arc<fontdb::Database>, Error> {
     Ok(Arc::new(fonts))
 }
 
-pub(crate) fn build_fonts(options: &FontOptions) -> Result<Arc<fontdb::Database>, Error> {
-    if options.is_bare() && !options.skip_system_fonts {
-        return Ok(Arc::clone(&SYSTEM_FONTS));
-    }
-
+fn build_fonts(options: &FontOptions) -> Result<Arc<fontdb::Database>, Error> {
     let mut cached = DERIVED_FONTS.lock().unwrap_or_else(PoisonError::into_inner);
 
     if let Some((key, fonts)) = cached.as_ref()
@@ -143,6 +139,15 @@ pub(crate) fn build_fonts(options: &FontOptions) -> Result<Arc<fontdb::Database>
     Ok(fonts)
 }
 
-pub(crate) fn default_family(fonts: &fontdb::Database) -> String {
-    fonts.family_name(&fontdb::Family::Serif).to_owned()
+pub(crate) fn font_resolver(options: &FontOptions) -> Result<usvg::FontdbResolver, Error> {
+    if options.is_bare() {
+        return Ok(if options.skip_system_fonts {
+            usvg::FontdbResolver::default()
+        } else {
+            usvg::FontdbResolver::new(|| Arc::clone(&SYSTEM_FONTS))
+        });
+    }
+
+    let fonts = build_fonts(options)?;
+    Ok(usvg::FontdbResolver::new(move || fonts))
 }

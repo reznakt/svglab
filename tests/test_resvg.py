@@ -1,5 +1,6 @@
 import dataclasses
 import math
+import pathlib
 
 import hypothesis
 import hypothesis.strategies as st
@@ -173,6 +174,17 @@ def test_default_font_family_resolves_through_serif() -> None:
 
     assert svg.render().getbbox() is not None
     assert svg.render(options).getbbox() is None
+
+
+@pytest.mark.parametrize("field", ["font_files", "font_dirs"])
+def test_missing_font_path_is_reported(
+    tmp_path: pathlib.Path, field: str
+) -> None:
+    missing = [tmp_path / "missing"]
+    options = dataclasses.replace(RenderOptions(), **{field: missing})
+
+    with pytest.raises(FileNotFoundError):
+        render(EMPTY, options)
 
 
 def test_options_reject_an_unknown_rendering_mode() -> None:

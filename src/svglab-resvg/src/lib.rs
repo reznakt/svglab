@@ -10,7 +10,7 @@ use pyo3::types::PyBytes;
 use resvg::usvg;
 
 use crate::errors::Error;
-use crate::fonts::{FontOptions, build_fonts, default_family};
+use crate::fonts::{FontOptions, font_resolver};
 use crate::raster::rasterize;
 
 fn parse<T: FromStr>(name: &str, value: &str) -> Result<T, Error> {
@@ -78,6 +78,10 @@ fn render(
     let shape_rendering: usvg::ShapeRendering = parse("shape_rendering", shape_rendering)?;
     let text_rendering: usvg::TextRendering = parse("text_rendering", text_rendering)?;
 
+    let font_family = font_family
+        .or_else(|| serif_family.clone())
+        .unwrap_or_else(|| usvg::Options::default().font_family);
+
     let font_options = FontOptions {
         cursive_family,
         fantasy_family,
@@ -90,9 +94,6 @@ fn render(
     };
 
     let (width, height, pixels) = py.detach(move || {
-        let fonts = build_fonts(&font_options)?;
-        let font_family = font_family.unwrap_or_else(|| default_family(&fonts));
-
         let options = usvg::Options {
             default_size,
             dpi,
@@ -107,9 +108,9 @@ fn render(
             ..usvg::Options::default()
         };
 
-        let font_resolver = usvg::FontdbResolver::new(move || fonts);
+        let fonts = font_resolver(&font_options)?;
         let resolvers = usvg::Resolvers {
-            font: &font_resolver,
+            font: &fonts,
             ..usvg::Resolvers::default()
         };
 
