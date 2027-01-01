@@ -26,7 +26,8 @@ fn allocate_pixmap(size: tiny_skia::IntSize) -> Result<tiny_skia::Pixmap, Error>
 
 pub(crate) fn rasterize(
     svg: &str,
-    options: &usvg::Options<'_>,
+    options: &usvg::Options,
+    resolvers: &usvg::Resolvers<'_>,
     background: Option<(u8, u8, u8, u8)>,
     zoom: f32,
 ) -> Result<(u32, u32, Vec<u8>), Error> {
@@ -36,7 +37,7 @@ pub(crate) fn rasterize(
         )));
     }
 
-    let tree = usvg::Tree::from_str(svg, options)
+    let tree = usvg::Tree::from_str(svg, options, resolvers)
         .map_err(|error| Error::Render(format!("cannot parse SVG: {error}")))?;
 
     let size = tree

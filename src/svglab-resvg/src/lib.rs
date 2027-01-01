@@ -98,7 +98,6 @@ fn render(
             dpi,
             font_family,
             font_size,
-            fontdb: fonts,
             image_rendering,
             languages,
             resources_dir,
@@ -108,7 +107,13 @@ fn render(
             ..usvg::Options::default()
         };
 
-        rasterize(&svg, &options, background, zoom)
+        let font_resolver = usvg::FontdbResolver::new(move || fonts);
+        let resolvers = usvg::Resolvers {
+            font: &font_resolver,
+            ..usvg::Resolvers::default()
+        };
+
+        rasterize(&svg, &options, &resolvers, background, zoom)
     })?;
 
     Ok((width, height, PyBytes::new(py, &pixels).unbind()))

@@ -115,6 +115,34 @@ def test_malformed_document_is_rejected() -> None:
         render("h1 { color: red }")
 
 
+def test_pattern_inheriting_a_fill_of_itself_is_not_painted() -> None:
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+        '<g fill="url(#p)">'
+        '<pattern id="p" width="10" height="10" patternUnits="userSpaceOnUse">'
+        '<circle cx="5" cy="5" r="4"/>'
+        "</pattern>"
+        '<rect width="10" height="10"/>'
+        "</g>"
+        "</svg>"
+    )
+
+    assert not np.asarray(render(svg)).any()
+
+
+def test_deeply_nested_document_is_rejected() -> None:
+    depth = 200_000
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1">'
+        + "<g>" * depth
+        + "</g>" * depth
+        + "</svg>"
+    )
+
+    with pytest.raises(SvgRenderError):
+        render(svg)
+
+
 def test_document_without_a_positive_size_is_rejected() -> None:
     svg = '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0"/>'
 

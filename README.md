@@ -82,7 +82,7 @@ graph TD
 ### Prerequisites
 
 - [CPython](https://www.python.org/) 3.11+
-- [Rust](https://rustup.rs/) 1.88+ and a C compiler for linking (source builds only; when `cargo` is missing, the build downloads Rust itself)
+- [Rust](https://rustup.rs/) 1.89+ and a C compiler for linking (source builds only; when `cargo` is missing, the build downloads Rust itself)
 - `clippy` and `rustfmt` (development only; used by `just lint` and `just format`)
 - [uv](https://docs.astral.sh/uv/) (development only)
 - [just](https://just.systems/) (development only; optional)

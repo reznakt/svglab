@@ -1,7 +1,7 @@
 [package]
 name = "svglab-resvg"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.89"
 license = "MIT"
 publish = false
 
@@ -17,7 +17,7 @@ version = "0.29"
 features = ["abi3-py311"]
 
 [dependencies.resvg]
-version = "0.48.1"
+version = "0.51.0"
 default-features = false
 features = ["memmap-fonts", "raster-images", "system-fonts", "text"]
 

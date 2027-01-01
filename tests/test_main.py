@@ -1272,37 +1272,30 @@ def test_set_viewbox_sets_viewbox_attr() -> None:
     "svg",
     [
         *_REIFY_SVGS,
-        pytest.param(
-            Svg(
-                width=Length(1000),
-                height=Length(1000),
-                transform=[Scale(0.5)],
-            ).add_child(
-                G().add_children(
-                    Circle(
-                        cx=Length(50),
-                        cy=Length(50),
-                        r=Length(30),
-                        stroke=Color("black"),
-                    ),
-                    Circle(
-                        cx=Length(150),
-                        cy=Length(50),
-                        r=Length(30),
-                        stroke=Color("black"),
-                    ),
-                    Line(
-                        x1=Length(50),
-                        y1=Length(50),
-                        x2=Length(150),
-                        y2=Length(50),
-                        stroke=Color("black"),
-                    ),
-                )
-            ),
-            marks=pytest.mark.xfail(
-                reason="Transform/viewBox bug in resvg"
-            ),
+        Svg(
+            width=Length(1000), height=Length(1000), transform=[Scale(0.5)]
+        ).add_child(
+            G().add_children(
+                Circle(
+                    cx=Length(50),
+                    cy=Length(50),
+                    r=Length(30),
+                    stroke=Color("black"),
+                ),
+                Circle(
+                    cx=Length(150),
+                    cy=Length(50),
+                    r=Length(30),
+                    stroke=Color("black"),
+                ),
+                Line(
+                    x1=Length(50),
+                    y1=Length(50),
+                    x2=Length(150),
+                    y2=Length(50),
+                    stroke=Color("black"),
+                ),
+            )
         ),
         Svg(width=Length(1000), height=Length(1000)).add_child(
             Rect(
