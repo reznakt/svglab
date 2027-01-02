@@ -2660,7 +2660,7 @@ types = [
 
 [package.metadata]
 requires-dist = [
-    { name = "beautifulsoup4", specifier = ">=4.11.1" },
+    { name = "beautifulsoup4", specifier = ">=4.12.1" },
     { name = "bidict", specifier = ">=0.22.0,<0.25.0" },
     { name = "html5lib", marker = "extra == 'html5lib'", specifier = ">=1.1" },
     { name = "lark", specifier = ">=1.1.8" },
