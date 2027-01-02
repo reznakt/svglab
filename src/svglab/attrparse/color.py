@@ -151,6 +151,12 @@ class Color(pydantic_extra_types.color.Color, CustomSerializable):
             func, args_str = name_and_args
             args = args_str.split(", ")
 
+            if (
+                self._rgba.alpha is not None
+                and "," not in formatter.list_separator
+            ):
+                args.insert(-1, "/")
+
             result = serialize_function_call(func, *args)
 
         return result

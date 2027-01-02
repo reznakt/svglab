@@ -639,6 +639,37 @@ def element_name(element: Element, /) -> str:
     return _NORMALIZED_TO_ELEMENT_NAME[type(element).__name__]
 
 
+def _shallow_tag(element: Element, /) -> bs4.Tag:
+    """Build the BeautifulSoup tag of an element, without its children.
+
+    Args:
+        element: The element to build the tag of.
+
+    Returns:
+        The tag, with the attributes of the element but none of its children.
+
+    """
+    tag = bs4.Tag(
+        name=element_name(element),
+        can_be_empty_element=True,
+        prefix=element.prefix,
+        is_xml=True,
+    )
+
+    for key, value in element.all_attrs().items():
+        tag[key] = serialize_attr(key, value)
+
+    if element_name(element) == "svg":
+        formatter = get_current_formatter()
+
+        if formatter.xmlns == "always":
+            tag["xmlns"] = SVG_XMLNS
+        elif formatter.xmlns == "never":
+            del tag["xmlns"]
+
+    return tag
+
+
 class Entity(BaseModel, metaclass=abc.ABCMeta):
     """The base class of the SVG element hierarchy."""
 
@@ -1484,28 +1515,21 @@ class Element(Entity, CoreAttrs, PresentationAttrs, metaclass=abc.ABCMeta):
 
     @override
     def to_beautifulsoup_object(self) -> bs4.Tag:
-        element = bs4.Tag(
-            name=element_name(self),
-            can_be_empty_element=True,
-            prefix=self.prefix,
-            is_xml=True,
-        )
+        root = _shallow_tag(self)
+        stack: list[tuple[Element, bs4.Tag]] = [(self, root)]
 
-        for key, value in self.all_attrs().items():
-            element[key] = serialize_attr(key, value)
+        while stack:
+            element, tag = stack.pop()
 
-        for child in self.children:
-            element.append(child.to_beautifulsoup_object())
+            for child in element.children:
+                if isinstance(child, Element):
+                    child_tag = _shallow_tag(child)
+                    tag.append(child_tag)
+                    stack.append((child, child_tag))
+                else:
+                    tag.append(child.to_beautifulsoup_object())
 
-        if element_name(self) == "svg":
-            formatter = get_current_formatter()
-
-            if formatter.xmlns == "always":
-                element["xmlns"] = SVG_XMLNS
-            elif formatter.xmlns == "never":
-                del element["xmlns"]
-
-        return element
+        return root
 
     # endregion
     # region Transforms and Reification
