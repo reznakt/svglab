@@ -14,7 +14,7 @@ pyo3-log = "0.13"
 stacker = "0.1.25"
 
 [dependencies.pyo3]
-version = "0.29"
+version = "0.30"
 features = ["abi3-py311"]
 
 [dependencies.resvg]
