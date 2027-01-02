@@ -198,24 +198,65 @@ def _convert_element(
             if element_class is UnknownElement:
                 attrs["element_name"] = backend.name
 
-            element = _validate_element(
+            return _validate_element(
                 element_class,
                 attrs,
                 element_name=backend.name,
                 invalid_attrs=invalid_attrs,
                 dropped=dropped,
             )
-
-            for child in backend.children:
-                grandchild = _convert_element(
-                    child, invalid_attrs=invalid_attrs, dropped=dropped
-                )
-
-                if grandchild is not None:
-                    element.add_child(grandchild)
-            return element
         case _:
             return None
+
+
+def _convert_tree(
+    backend: bs4.Tag,
+    *,
+    invalid_attrs: _InvalidAttrs,
+    dropped: list[_DroppedAttr],
+) -> Element:
+    """Convert a BeautifulSoup element and its descendants into entities.
+
+    Args:
+        backend: The BeautifulSoup element to convert.
+        invalid_attrs: What to do with attributes that cannot be parsed.
+        dropped: A list to which every dropped attribute is appended.
+
+    Returns:
+        The converted element.
+
+    Raises:
+        pydantic.ValidationError: If an attribute cannot be parsed and
+            `invalid_attrs` is 'raise'.
+
+    """
+    root = _convert_element(
+        backend, invalid_attrs=invalid_attrs, dropped=dropped
+    )
+    assert isinstance(root, Element)  # a tag always converts to an element
+
+    stack = [(child, root) for child in reversed(backend.contents)]
+
+    while stack:
+        child_backend, parent = stack.pop()
+        child = _convert_element(
+            child_backend, invalid_attrs=invalid_attrs, dropped=dropped
+        )
+
+        if child is None:
+            continue
+
+        parent.add_child(child)
+
+        if isinstance(child, Element) and isinstance(
+            child_backend, bs4.Tag
+        ):
+            stack.extend(
+                (grandchild, child)
+                for grandchild in reversed(child_backend.contents)
+            )
+
+    return root
 
 
 def _get_markup_head(markup: str | bytes, limit: int = 30) -> str:
@@ -342,7 +383,7 @@ def parse_svg(
     dropped: list[_DroppedAttr] = []
     svg = cast(
         Svg,
-        _convert_element(
+        _convert_tree(
             svg_fragments[0], invalid_attrs=invalid_attrs, dropped=dropped
         ),
     )

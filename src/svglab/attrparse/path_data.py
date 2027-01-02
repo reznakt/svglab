@@ -499,22 +499,27 @@ def _quadratic_control_at(path_data: PathData, idx: int) -> Point:
         ValueError: Item MoveTo(end=Point(x=0.0, y=0.0)) has no predecessor.
 
     """
-    if idx == 0:
-        msg = f"Item {path_data[idx]!r} has no predecessor."
-        raise ValueError(msg)
+    start = idx
 
-    prev = path_data[idx - 1]
-    end = _get_end_at(path_data, idx - 1)
+    while start == idx or isinstance(
+        path_data[start], SmoothQuadraticBezierTo
+    ):
+        if start == 0:
+            msg = f"Item {path_data[start]!r} has no predecessor."
+            raise ValueError(msg)
 
-    match prev:
-        case QuadraticBezierTo(control=control):
-            pass
-        case SmoothQuadraticBezierTo():
-            control = _quadratic_control_at(path_data, idx - 1)
-        case _:
-            return end
+        start -= 1
 
-    return control.line_reflect(end)
+    prev = path_data[start]
+    control = _get_end_at(path_data, start)
+
+    if isinstance(prev, QuadraticBezierTo):
+        control = prev.control.line_reflect(control)
+
+    for i in range(start + 1, idx):
+        control = control.line_reflect(_get_end_at(path_data, i))
+
+    return control
 
 
 def _cubic_control_at(path_data: PathData, idx: int) -> Point:
